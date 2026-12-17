@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="350" viewBox="0 0 1100 350" role="img" aria-labelledby="t d">
+  <title id="t">Strideo architecture</title>
+  <desc id="d">Phone video is converted to a constant 60 fps. BlazePose landmarks feed StrideoNet, a FiLM CNN conditioned on a pace label, which runs on CPU and gives the default result. In parallel, RTMPose-x on a cloud GPU feeds the deterministic contact engine. Both reach the results page and PDF report.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5B6471"/>
+    </marker>
+    <style>
+      .bg { fill: #F8FAFD; stroke: #DCE3EA; }
+      .box { fill: #FFFFFF; stroke: #DCE3EA; stroke-width: 1.5; }
+      .teal { stroke: #299A8B; stroke-width: 2; }
+      .blue { stroke: #2D69DE; stroke-width: 2; }
+      .t { font-family: "Space Grotesk", "Inter", "Segoe UI", Arial, sans-serif; font-size: 16px; font-weight: 700; fill: #101827; }
+      .s { font-family: "Inter", "Segoe UI", Arial, sans-serif; font-size: 13px; fill: #5B6471; }
+      .eyebrow { font-family: "JetBrains Mono", Consolas, "Courier New", monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.12em; }
+      .line { fill: none; stroke: #5B6471; stroke-width: 1.6; marker-end: url(#a); }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0.5" y="0.5" width="1099" height="349" rx="16"/>
+
+  <text class="eyebrow" x="30" y="44" fill="#1C6E62">DEFAULT RESULT</text>
+  <text class="eyebrow" x="30" y="332" fill="#2D69DE">RUNS ALONGSIDE: DETERMINISTIC KINEMATICS ENGINE</text>
+
+  <!-- row 1 -->
+  <rect class="box" x="30" y="100" width="180" height="72" rx="10"/>
+  <text class="t" x="120" y="131" text-anchor="middle">Phone video</text>
+  <text class="s" x="120" y="152" text-anchor="middle">4K, 60 fps</text>
+
+  <rect class="box" x="240" y="100" width="180" height="72" rx="10"/>
+  <text class="t" x="330" y="131" text-anchor="middle">Constant rate</text>
+  <text class="s" x="330" y="152" text-anchor="middle">conversion, 60 fps</text>
+
+  <rect class="box teal" x="450" y="100" width="180" height="72" rx="10"/>
+  <text class="t" x="540" y="124" text-anchor="middle">BlazePose</text>
+  <text class="s" x="540" y="144" text-anchor="middle">33 landmarks</text>
+  <text class="s" x="540" y="161" text-anchor="middle">scale from height</text>
+
+  <rect class="box teal" x="660" y="100" width="180" height="72" rx="10"/>
+  <text class="t" x="750" y="124" text-anchor="middle">StrideoNet</text>
+  <text class="s" x="750" y="144" text-anchor="middle">FiLM CNN, ONNX</text>
+  <text class="s" x="750" y="161" text-anchor="middle">runs on CPU</text>
+
+  <rect class="box" x="690" y="22" width="120" height="44" rx="10"/>
+  <text class="s" x="750" y="49" text-anchor="middle" style="fill:#101827">Pace label</text>
+
+  <!-- results -->
+  <rect class="box" x="890" y="170" width="180" height="72" rx="10"/>
+  <text class="t" x="980" y="201" text-anchor="middle">Results page</text>
+  <text class="s" x="980" y="222" text-anchor="middle">and PDF report</text>
+
+  <!-- row 2 -->
+  <rect class="box blue" x="450" y="240" width="180" height="72" rx="10"/>
+  <text class="t" x="540" y="264" text-anchor="middle">RTMPose-x</text>
+  <text class="s" x="540" y="284" text-anchor="middle">hip and ankle</text>
+  <text class="s" x="540" y="301" text-anchor="middle">cloud GPU</text>
+
+  <rect class="box blue" x="660" y="240" width="180" height="72" rx="10"/>
+  <text class="t" x="750" y="264" text-anchor="middle">Contact engine</text>
+  <text class="s" x="750" y="284" text-anchor="middle">leg compression</text>
+  <text class="s" x="750" y="301" text-anchor="middle">contact, toe-off</text>
+
+  <!-- arrows -->
+  <path class="line" d="M210,136 H238"/>
+  <path class="line" d="M420,136 H448"/>
+  <path class="line" d="M630,136 H658"/>
+  <path class="line" d="M750,66 V98"/>
+  <path class="line" d="M840,136 H865 V190 H888"/>
+  <path class="line" d="M330,172 V276 H448"/>
+  <path class="line" d="M630,276 H658"/>
+  <path class="line" d="M840,276 H865 V222 H888"/>
+</svg>

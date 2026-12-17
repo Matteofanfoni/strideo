@@ -33,17 +33,7 @@ model.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    V[Phone video<br/>4K 60 fps] --> C[Constant-rate<br/>conversion, 60 fps]
-    C --> B[BlazePose<br/>33 landmarks<br/>scale from runner height]
-    B --> N[StrideoNet<br/>FiLM CNN, ONNX, CPU]
-    P[Pace label] --> N
-    N --> R[Results page<br/>and PDF report]
-    C --> X[RTMPose-x<br/>hip and ankle<br/>cloud GPU]
-    X --> E[Contact engine<br/>leg compression<br/>contact and toe-off per step]
-    E --> R
-```
+![Architecture: phone video is converted to a constant 60 fps; BlazePose landmarks feed StrideoNet, a pace-conditioned FiLM CNN on CPU, for the default result; RTMPose-x on a cloud GPU feeds the deterministic contact engine alongside; both reach the results page and PDF report](docs/assets/architecture.svg)
 
 **What I built, and what I used.** The pose models are pretrained and used as
 they are: [MediaPipe BlazePose](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)
