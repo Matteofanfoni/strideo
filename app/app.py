@@ -731,8 +731,13 @@ st.markdown(
 # the cautionary example of.
 _STRIDEONET_STATS = [
     ("45 clips / 5 runners", "leave-one-runner-out cross-validation"),
-    ("7.57 ms MAE", "ground contact time - meets the ≤10 ms target"),
+    ("7.57 ms MAE", "ground contact time - matches a no-video baseline (7.67 ms)"),
 ]
+# The second card's label carries a caveat that must travel with the figure:
+# predicting each clip as the training runners' average contact time for its
+# pace, with no video at all, scores 7.67 ms on the same held-out protocol, so
+# the figure shows an honest held-out evaluation, not the network reading
+# contact time from video.
 _ENGINE_STATS = [
     (
         "45 clips / 5 runners",
@@ -746,8 +751,8 @@ _ENGINE_STATS = [
 
 st.markdown(
     """
-<p class="eyebrow">validation</p>
-<h2 class="section-h2 validation-h2">How it&rsquo;s validated</h2>
+<p class="eyebrow">evaluation</p>
+<h2 class="section-h2 validation-h2">How it was evaluated</h2>
 """,
     unsafe_allow_html=True,
 )
@@ -772,14 +777,16 @@ oscillation trains on real annotation where available, falling back to a
 pipeline-fitted correction on the remaining clips.</p>
 <div class="stat-grid" style="margin:14px 0;">{nn_cells}</div>
 <p class="valcard-body">This is a feasibility demonstration on 5 runners, not
-a full external validation. On ground contact time the deterministic
-kinematics engine's figure is the lower of the two, but the two numbers are
-not earned the same way: this one is held out runner by runner, while the
-engine's constants were fitted on the very clips it is scored on. Both
-figures are measured against hand annotation of the same 60&nbsp;fps video,
-which resolves to one frame (16.7&nbsp;ms), so they describe how well a
-clip's average agrees, not the timing of a single footstrike. More runners
-is the clearest lever, for both.</p>
+a full external validation. Its 7.57&nbsp;ms is held out runner by runner,
+but matches a baseline that never sees the video: predicting each clip as
+the average contact time for its pace scores 7.67&nbsp;ms. So it shows an
+honest evaluation, not yet the model reading contact time from video, and
+only its contact time has been checked: its cadence, stride length and
+vertical oscillation carry no accuracy figure yet. Both figures here are
+measured against hand annotation of the same 60&nbsp;fps video, which
+resolves to one frame (16.7&nbsp;ms), so they describe how well a clip's
+average agrees, not the timing of a single footstrike. More runners is the
+clearest lever, for both.</p>
 """,
         unsafe_allow_html=True,
     )
@@ -801,13 +808,15 @@ against the same &plusmn;10&nbsp;ms ground-contact tolerance; it also runs
 forefoot-vs-heel strike-pattern detection and features a two-pass ground
 contact detector.</p>
 <div class="stat-grid" style="margin:14px 0;">{engine_cells}</div>
-<p class="valcard-body">Two caveats travel with that number. Every constant
-producing its lead was fitted on this same cohort, and removing the
-contact filter alone brings the two methods back to a tie. And the figure
-is flattered by roughly 0.19&nbsp;ms: 18 of the 45 clips are scored on fewer
-contacts than they contain, and the contacts that go missing are the hard
-ones. Nothing here supports an accuracy claim for a different runner,
-venue, camera geometry or frame rate.</p>
+<p class="valcard-body">Three caveats travel with that number. Every constant
+producing its lead over StrideoNet was fitted on this same cohort, and
+removing the contact filter alone brings the two methods back to a tie. The
+figure is flattered by roughly 0.19&nbsp;ms: 18 of the 45 clips are scored
+on fewer contacts than they contain, and the contacts that go missing are
+the hard ones. And the 10&nbsp;ms target is easy on this cohort: the five
+runners' contact times differ so little that one overall average, ignoring
+the video, scores 9.79&nbsp;ms. Nothing here supports an accuracy claim for a
+different runner, venue, camera geometry or frame rate.</p>
 """,
         unsafe_allow_html=True,
     )
@@ -823,19 +832,19 @@ st.markdown(
   <p class="eyebrow">roadmap</p>
   <h2 class="section-h2">Where it&rsquo;s going</h2>
   <p class="prose"><strong>StrideoNet</strong>, a FiLM pace-conditioned 2D
-  CNN trained on a 5-runner dataset, now produces the app's default result.
-  It reaches ground contact time within Strideo's own ≤10ms accuracy target
+  CNN trained on a 5-runner dataset, now produces the app's default result,
   from a single pose model running on an ordinary CPU, without classifying
   strike pattern, and without detecting individual footstrikes. The
   deterministic kinematics engine adds a second, heavier pose model
-  (RTMPose), which runs on a rented GPU. StrideoNet also has the most room left to improve: more
-  runners is the clearest lever on its remaining cadence and stride
-  accuracy, which is why a second data-collection round is next.</p>
+  (RTMPose), which runs on a rented GPU. StrideoNet also has the most to
+  prove: on five runners its contact time matches a simple pace-based
+  average, and its cadence and stride have no accuracy figure yet. More
+  runners is the clearest lever on both, which is why a second
+  data-collection round is planned.</p>
   <p class="prose">Strideo is built specifically for <strong>800 m and
   1500 m</strong> athletes, because middle-distance form is not static: cadence,
   contact time and stride length all shift as a runner moves from threshold
-  toward race pace. Most consumer tools report one number per metric and average
-  that shift away. Strideo is designed to surface it.</p>
+  toward race pace. Strideo is designed to surface that shift.</p>
 </div>
 """,
     unsafe_allow_html=True,

@@ -318,17 +318,19 @@ result. Both of Strideo's analysis methods read the same pose data.</p>
 _RULES = [
     (
         "01",
-        "Stand 13 m to the side",
+        "Stand 12.5 m to the side",
         "Perpendicular to the track, level with the middle of the capture zone, "
-        "shooting the <strong>sagittal plane</strong>. Perspective error grows "
+        "shooting the <strong>sagittal plane</strong>. 12.5 m is the distance "
+        "Strideo's accuracy figures were measured at. Perspective error grows "
         "fast if you shoot from an angle.",
     ),
     (
         "02",
         "Lock 4K at 60 fps",
-        "Ground contact lasts roughly <strong>120–140 ms</strong>, so frames "
-        "matter as much as pixels. Stabilisation and HDR <strong>off</strong> so "
-        "the camera cannot re-crop or re-expose mid-clip.",
+        "At 60 fps one frame is <strong>16.7 ms</strong>, a large slice of a "
+        "single ground contact, so frames matter as much as pixels. "
+        "Stabilisation and HDR <strong>off</strong> so the camera cannot "
+        "re-crop or re-expose mid-clip.",
     ),
     (
         "03",
@@ -353,8 +355,11 @@ _rules_html = "".join(
     for num, title, body in _RULES
 )
 
-# Plan view of the capture setup, drawn to the protocol's own numbers: a 15.7 m
-# usable zone across lanes 3-5, the tripod 13.0 m back on the perpendicular, and
+# Plan view of the capture setup, drawn to the protocol's own numbers: a 15.1 m
+# usable zone across lanes 3-5, the tripod 12.5 m back on the perpendicular (the
+# Shoot 1 distance every accuracy figure was measured at; the protocol's
+# empirical model gives visible width 1.31 x distance, usable = visible - 1.3 m;
+# was 13.0 m / 15.7 m, the pre-shoot plan the session itself replaced), and
 # the runner drawn as the Strideo mark itself (nested SVG, see ui.styles.mark_svg)
 # rather than a hand-drawn approximation of it.
 #
@@ -366,7 +371,7 @@ _rules_html = "".join(
 # the block survives parsing; keeping both concerns separate is less fragile.
 _GEOMETRY_SVG = (
     '<svg viewBox="0 0 520 300" role="img" aria-label="Plan view: a tripod'
-    " placed 13 metres to the side of a 15.7 metre usable capture zone on lanes"
+    " placed 12.5 metres to the side of a 15.1 metre usable capture zone on lanes"
     ' 3 to 5, at hip height">'
     # track band + lane line
     '<text x="40" y="40" font-family="JetBrains Mono, monospace"'
@@ -387,7 +392,7 @@ _GEOMETRY_SVG = (
     ' stroke-width="1"/>'
     '<text x="260" y="148" text-anchor="middle"'
     ' font-family="JetBrains Mono, monospace" font-size="11"'
-    ' letter-spacing="1.2" fill="#5B6471">15.7 m usable zone</text>'
+    ' letter-spacing="1.2" fill="#5B6471">15.1 m usable zone</text>'
     # runner, either direction: the brand mark itself, centred on the tripod's
     # own centreline (x=260) and vertically centred in the 52-114 track band
     + mark_svg("recording-guide-mark-grad", size=44, x=238, y=61) +
@@ -400,7 +405,7 @@ _GEOMETRY_SVG = (
     '<path d="M256 178 L260 170 L264 178" stroke="#2D69DE" stroke-width="1.5"'
     ' fill="none"/>'
     '<text x="272" y="206" font-family="JetBrains Mono, monospace"'
-    ' font-size="12" fill="#2D69DE">13.0 m</text>'
+    ' font-size="12" fill="#2D69DE">12.5 m</text>'
     # tripod
     '<rect x="228" y="236" width="64" height="34" rx="6" fill="#0B1423"/>'
     '<circle cx="260" cy="253" r="8" fill="#2D69DE"/>'
@@ -447,7 +452,7 @@ st.markdown(
     <div class="geo-card">
       <h2 class="geo-title">Camera geometry</h2>
       {_GEOMETRY_SVG}
-      <p class="geo-caption">perpendicular · 13.0 m · hip height · no zoom</p>
+      <p class="geo-caption">perpendicular · 12.5 m · hip height · no zoom</p>
     </div>
   </div>
   <div class="gv-box">
@@ -496,11 +501,11 @@ _SPEC_CARDS = [
         [
             ("mounting", "Fixed tripod, zero movement"),
             ("angle", "Side view (sagittal plane)"),
-            ("distance", "13.0 m, perpendicular"),
+            ("distance", "12.5 m, perpendicular"),
             ("height", "95–100 cm (hip height)"),
-            ("visible width", "≈ 17.0 m, 15.7 m usable"),
-            ("image scale", "≈ 226 px per metre"),
-            ("runner height", "≈ 413 px (300 px floor)"),
+            ("visible width", "≈ 16.4 m, 15.1 m usable"),
+            ("image scale", "≈ 234 px per metre"),
+            ("runner height", "≈ 429 px (300 px floor)"),
         ],
     ),
     (
@@ -518,7 +523,7 @@ _SPEC_CARDS = [
         [
             ("framing", "Full body, no other runners crossing"),
             ("duration", "≈ 2 s fast, up to 5 s slow"),
-            ("trimming", "Longer clips cut to the first 5 s"),
+            ("trimming", "Longer clips cut to the 5 s where you are in view"),
             ("clips", "Three paces: threshold, 1500 m, 800 m"),
             ("format", "MP4 or MOV (M4V, AVI, WebM accepted)"),
         ],

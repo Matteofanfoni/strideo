@@ -28,7 +28,7 @@ model.
 | **Output** | Cadence, ground contact time, stride length, vertical oscillation, duty factor |
 | **Model** | StrideoNet, a FiLM pace-conditioned 2D CNN (~277K parameters) over pose landmarks, trained in PyTorch, served as ONNX on CPU |
 | **Data** | 45 clips, 5 runners, at real 800 m, 1500 m and threshold paces; every clip hand-annotated frame by frame for each foot contact |
-| **Headline result** | Ground contact time: **7.57 ms** mean absolute error under leave-one-runner-out cross-validation, against a pre-registered ≤ 10 ms target. The reference is hand annotation of the same 60 fps video, so it resolves to one frame (16.7 ms): the figure is about a clip's average, not single footstrikes |
+| **Headline result** | An honest held-out evaluation, and what it shows. Ground contact time: **7.57 ms** mean absolute error under leave-one-runner-out cross-validation, against a pre-registered ≤ 10 ms target. That matches a baseline that never watches the video (each clip predicted as the training runners' average for its pace: 7.67 ms), so on five runners it does not yet show the network reading contact time from video. The reference is hand annotation of the same 60 fps video, so it resolves to one frame (16.7 ms): the figures are about a clip's average, not single footstrikes |
 | **Stack** | Python, PyTorch, ONNX Runtime, MediaPipe, RTMPose (rtmlib), OpenCV, SciPy, Streamlit, Docker, Hugging Face Spaces, Modal (GPU) |
 
 ## Architecture
@@ -81,8 +81,18 @@ absolute error:
 |---|---|---|
 | StrideoNet (default) | 7.57 ms | Leave-one-runner-out cross-validation. No fold's model ever saw its test runner. |
 | Deterministic engine | 3.99 ± 3.60 ms | The same 45 clips, against the same annotation. |
+| Pace-only baseline, no video | 7.67 ms | Each clip predicted as the training runners' average contact time for its pace. |
+| Single average, no video | 9.79 ms | Each clip predicted as the training runners' overall average. |
 
-Both clear the target, though the two figures rest on different footing:
+Both estimators clear the target, but so does a single average that ignores
+the video: the five runners' contact times differ little, so on this cohort
+the target does not separate a good estimator from a constant. What the
+figures do support:
+
+- StrideoNet's 7.57 ms matches the pace-only baseline. Its evaluation is
+  clean (held out by runner, checked for leakage), but with five runners it
+  does not yet show the network extracting contact time from video. A larger
+  cohort is the test.
 
 - Every constant producing the engine's lead was fitted on this same cohort.
   Remove its contact filter alone and the two methods come back to a tie.

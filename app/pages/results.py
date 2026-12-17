@@ -926,6 +926,28 @@ parameters, and a second opinion on every metric.</p>
 # ─────────────────────────────────────────────────────────────
 
 
+# Which numbers on this page carry an accuracy figure, shown in "How accurate
+# is this?" and printed under the PDF's metrics table, so the two never drift
+# apart. Every clause is a checked claim: StrideoNet's contact time matches a
+# no-video pace baseline and is quoted with the reference's one-frame margin;
+# nothing else of StrideoNet's has an accuracy figure; the engine's cadence and
+# stride hold at cohort level, not per clip; oscillation and duty factor carry
+# no accuracy claim. StrideoNet stays the default result; this disclosure is
+# what makes that honest.
+ACCURACY_SCOPE_NOTE = (
+    "Which of these numbers have an accuracy figure: only StrideoNet's ground "
+    "contact time has been checked against hand annotation, and on the "
+    "5-runner test group it matched a simple baseline that never sees the "
+    "video (7.57 ms against 7.67 ms for the average contact time at each "
+    "pace), measured against annotation that resolves to one frame (16.7 ms). "
+    "StrideoNet's cadence, stride length and vertical oscillation have no "
+    "accuracy figure yet. The deterministic kinematics engine's cadence and "
+    "stride length have been checked against hand annotation across that "
+    "group: cadence closely, stride on average but not clip by clip. Vertical "
+    "oscillation and duty factor carry no accuracy claim for either method."
+)
+
+
 def _info_tip(text: str) -> str:
     """A small circled "?" that shows ``text`` as a CSS hover tooltip.
 
@@ -1824,17 +1846,19 @@ if results_with_metrics:
             "reads your video's BlazePose landmarks directly, without "
             "running a second pose model, classifying strike pattern, or "
             "detecting individual footstrikes. Its ground contact time "
-            "meets Strideo's own accuracy target: 7.57 ms mean absolute "
-            "error against a ≤10 ms bar, measured leave-one-runner-out, so "
-            "no figure comes from a runner the model had already seen. The "
+            "was measured leave-one-runner-out, so no figure comes from a "
+            "runner the model had already seen: 7.57 ms mean absolute "
+            "error. On the 5 test runners that matches a baseline that "
+            "never sees the video (7.67 ms), so it shows an honest test, "
+            "not yet the model reading contact time from your video. The "
             "deterministic kinematics engine's own figure is lower "
             "(3.99±3.60 ms), though not earned the same way: its constants "
             "were fitted on the same clips it is scored on. Both are "
             "measured against hand annotation of the same 60 fps video, "
             "which resolves to one frame (16.7 ms): they show how well a "
             "clip's average agrees, not the timing of any single footstrike "
-            "or the difference between two steps. Cadence and vertical "
-            "oscillation come from the same network."
+            "or the difference between two steps.\n\n"
+            + ACCURACY_SCOPE_NOTE
             + (
                 ""
                 if has_full
@@ -2640,6 +2664,7 @@ def _generate_pdf(results_data):
             metrics_rows = [[a, b, d] for a, b, _, d in metrics_rows]
             cw = [CONTENT_W * f for f in (0.36, 0.30, 0.34)]
         elements.append(_data_table(metrics_rows, cw))
+        elements.append(Paragraph(ACCURACY_SCOPE_NOTE, note))
 
         m_fast_pdf = r.get("metrics_fast")
         if r.get("has_full_analysis") and m_fast_pdf is not None:
