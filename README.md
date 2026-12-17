@@ -10,83 +10,79 @@ pinned: false
 
 # Strideo
 
-Running biomechanics from a smartphone video. Point a phone at a runner, upload
-the clip, and get four gait metrics back, with no lab hardware and no wearable.
+Running gait analysis from one smartphone video. An end-to-end ML system:
+pose estimation, a neural network trained and evaluated on a dataset I
+collected and hand-annotated, a rules-based contact detector, and a deployed
+web app. This repository holds the app and the inference path for the trained
+model.
 
 **[Live demo → strideo.org](https://strideo.org)** · hosted on [Hugging Face Spaces](https://huggingface.co/spaces/fanfonim/strideo)
 
 ![Strideo home page](docs/assets/screenshots/screenshot_home.png)
 
----
+## At a glance
 
-## What it measures
+| | |
+|---|---|
+| **Input** | A side-on 4K 60 fps phone clip of a runner |
+| **Output** | Cadence, ground contact time, stride length, vertical oscillation, duty factor |
+| **Model** | StrideoNet, a FiLM pace-conditioned 2D CNN (~277K parameters) over pose landmarks, trained in PyTorch, served as ONNX on CPU |
+| **Data** | 45 clips, 5 runners, at real 800 m, 1500 m and threshold paces; every clip hand-annotated frame by frame for each foot contact |
+| **Headline result** | Ground contact time: **7.57 ms** mean absolute error under leave-one-runner-out cross-validation, against a pre-registered ≤ 10 ms target. The reference is hand annotation of the same 60 fps video, so it resolves to one frame (16.7 ms): the figure is about a clip's average, not single footstrikes |
+| **Stack** | Python, PyTorch, ONNX Runtime, MediaPipe, RTMPose (rtmlib), OpenCV, SciPy, Streamlit, Docker, Hugging Face Spaces, Modal (GPU) |
 
-Cadence, ground contact time, stride length and vertical oscillation, plus duty
-factor. The app compares each result against elite reference bands drawn from
-the published literature, built at the speed you actually ran, and exports a PDF
-report.
+## Architecture
 
-The bands are sex specific, and they follow the measured speed rather than a
-nominal pace because every one of these metrics moves with speed. At 26 km/h,
-roughly 800 m race pace:
+```mermaid
+flowchart LR
+    V[Phone video<br/>4K 60 fps] --> C[Constant-rate<br/>conversion, 60 fps]
+    C --> B[BlazePose<br/>33 landmarks<br/>scale from runner height]
+    B --> N[StrideoNet<br/>FiLM CNN, ONNX, CPU]
+    P[Pace label] --> N
+    N --> R[Results page<br/>and PDF report]
+    C --> X[RTMPose-x<br/>hip and ankle<br/>cloud GPU]
+    X --> E[Contact engine<br/>leg compression<br/>contact and toe-off per step]
+    E --> R
+```
 
-| Metric | Unit | Elite male | Elite female |
-|---|---|---|---|
-| Cadence | steps/min | 182.6 – 218.6 | 198.7 – 234.7 |
-| Ground contact time | ms | 133.8 – 181.8 | 118.0 – 166.0 |
-| Stride length | m | 4.00 – 4.64 | 3.57 – 4.21 |
-| Vertical oscillation | cm | 3.96 – 9.72 \* | 3.14 – 8.58 \* |
-| Duty factor | | 0.243 – 0.283 | 0.243 – 0.283 |
-
-\* Extrapolated rather than measured. No whole-cycle vertical oscillation
-measurement exists above 22 km/h in any published population, so the 800 m and
-1500 m oscillation bands are modelled, and the app labels them as such.
-
-Each band is two standard deviations of the spread between elite athletes, so
-the bands are wide on purpose. They are modelled estimates drawn from 16 primary
-sources, not Strideo measurements, and they are for orientation, not targets or
-a diagnosis. The 800 m tier is the weakest evidence behind them: none of the 16
-sources measured a cohort of elite men at 800 m race pace, and two of them are
-not peer-reviewed. Strideo targets middle-distance runners because
-800 m and 1500 m form changes with effort: cadence, contact time and stride
-length all shift as a runner moves from threshold toward race pace, and most
-consumer tools average that shift away.
-
----
+**What I built, and what I used.** The pose models are pretrained and used as
+they are: [MediaPipe BlazePose](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)
+and RTMPose-x. Everything after them is Strideo's own: the data collection and
+annotation protocol, the StrideoNet architecture, its training and
+cross-validation, the contact-detection engine, the evaluation, and the app
+and its deployment.
 
 ## How it works
 
 1. **Constant-rate conversion.** Variable-frame-rate phone footage is rewritten
    to a constant 60 fps, so every timing measurement shares one clock.
-2. **Pose estimation.** [MediaPipe BlazePose](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)
-   tracks 33 body landmarks per frame and calibrates real-world scale from the
-   runner's own height.
-3. **StrideoNet.** A FiLM pace-conditioned 2D CNN (~277K parameters) reads those
-   landmarks directly and predicts cadence, ground contact time and vertical
-   oscillation, without running a second pose model and without detecting
-   individual footstrikes. Stride length follows from the predicted cadence and
-   the measured speed. It produces the
-   app's default result, and runs roughly 6x faster than the path below because
-   it skips the second pose model.
-4. **Deterministic kinematics engine** (opt-in). RTMPose-x adds high-precision
-   hip and ankle landmarks, and a rules-based engine detects initial contact and
-   toe-off per footstrike from leg compression, the vertical hip-to-ankle
-   distance, which cancels the camera's own movement because that shifts hip
-   and ankle together. It also classifies
-   forefoot against heel strike. Triggered per result with **Run in-depth analysis**,
-   and reported alongside the fast estimate rather than replacing it.
+2. **Pose estimation.** BlazePose tracks 33 body landmarks per frame, and
+   real-world scale is calibrated from the runner's own height.
+3. **StrideoNet.** The landmarks are centred on the hip and scaled by torso
+   length, then read by a 2D CNN whose intermediate features are modulated by
+   the runner's pace through FiLM (a learned scale and shift per channel). It
+   predicts cadence, ground contact time and vertical oscillation directly,
+   without detecting individual footstrikes and without a second pose model.
+   Stride length follows from the predicted cadence and the measured speed.
+   It produces the app's default result and runs on an ordinary CPU.
+4. **Deterministic kinematics engine** (runs alongside). RTMPose-x, a second
+   and heavier pose model, supplies hip and ankle landmarks on a rented GPU, and a rules-based
+   engine detects initial contact and toe-off for each footstrike from leg
+   compression, the vertical hip-to-ankle distance. That signal cancels the
+   camera's own movement, because a moving camera shifts hip and ankle
+   together. It also classifies forefoot against heel strike, and is reported
+   next to StrideoNet's estimate rather than replacing it.
 
----
-
-## How it's validated
+## How it was evaluated
 
 Strideo was checked against a purpose-collected dataset of 45 clips, 5 runners
 and one session, in a balanced 5 x 3 x 3 design of runner by pace by repeat, at
 genuine race paces (800 m, 1500 m and threshold) rather than treadmill or
 jogging footage. Every clip was hand-annotated in [Kinovea](https://www.kinovea.org/)
-for initial contact and toe-off on each foot. The system never sees that
-annotation. Camera geometry was fixed and surveyed: 12.5 m from the running
-line, with a per-session pixel scale.
+for initial contact and toe-off on each foot. The annotation is never an input
+when a clip is analysed: it is StrideoNet's training label and the reference
+the engine's constants were tuned against. Camera geometry was fixed and
+surveyed: 12.5 m from the running line, with a per-session pixel scale.
 
 Ground contact time is the one metric with a pre-registered target, ≤ 10 ms mean
 absolute error:
@@ -94,7 +90,7 @@ absolute error:
 | Estimator | GCT mean absolute error | How it was measured |
 |---|---|---|
 | StrideoNet (default) | 7.57 ms | Leave-one-runner-out cross-validation. No fold's model ever saw its test runner. |
-| Deterministic engine (opt-in) | 3.99 ± 3.60 ms | The same 45 clips, against the same annotation. |
+| Deterministic engine | 3.99 ± 3.60 ms | The same 45 clips, against the same annotation. |
 
 Both clear the target, though the two figures rest on different footing:
 
@@ -107,6 +103,10 @@ Both clear the target, though the two figures rest on different footing:
 - Both are measured against hand annotation of the same 60 fps video, which
   resolves to one frame (16.7 ms). They show how well a clip's average agrees,
   not the timing of a single footstrike.
+
+The figures in this paragraph are the deterministic engine's. StrideoNet's
+cadence, stride length and vertical oscillation carry no accuracy claim yet,
+and neither does duty factor for either method.
 
 **Cadence** comes out clean: a scored-set residual of +0.1%, with all 45 clips
 inside ±2%. That is the set matched to the annotation. The raw average the
@@ -123,11 +123,43 @@ for it yet.
 camera geometry and one frame rate, not a full external validation. It does not
 support an accuracy claim for a different runner, venue, geometry or frame rate,
 and nothing here is intended for clinical or diagnostic use. More runners is the
-clearest lever on all of it, which is why a second collection round is next.
+clearest lever on all of it, and a second collection round is planned.
 
 ![Strideo results page](docs/assets/screenshots/screenshot_results.png)
 
----
+## Elite reference bands
+
+The app compares each result against elite reference bands drawn from the
+published literature, built at the speed you actually ran (between 12 and
+28 km/h; outside that range, across the declared pace tier), and exports a PDF
+report. The bands are sex specific, and they follow the measured speed rather
+than a nominal pace because every one of these metrics moves with speed. At
+26 km/h, the low end of elite men's 800 m pace and faster than elite women's,
+with the oscillation bands for a 180 cm man and a 170 cm woman:
+
+| Metric | Unit | Elite male | Elite female |
+|---|---|---|---|
+| Cadence | steps/min | 182.6 – 218.6 | 198.7 – 234.7 |
+| Ground contact time | ms | 133.8 – 181.8 | 118.0 – 166.0 |
+| Stride length | m | 4.00 – 4.64 | 3.57 – 4.21 |
+| Vertical oscillation | cm | 3.96 – 9.72 \* | 3.14 – 8.58 \* |
+| Duty factor | | 0.243 – 0.283 | 0.243 – 0.283 |
+
+\* Extrapolated rather than measured. No whole-cycle vertical oscillation
+measurement exists above 22 km/h in any published population, so the 800 m and
+1500 m oscillation bands are modelled, and the app labels them as such.
+
+Each band spans two standard deviations either side of a modelled centre,
+using the spread between elite athletes, so the bands are wide on purpose.
+They are modelled estimates drawn from 16 primary sources, chiefly Hanley,
+Merlino & Bissas (2022), Hanley et al. (2023), Burns et al. (2021) and Preece,
+Bramah & Mason (2019), cited with links in the app beside the comparison. They
+are not Strideo measurements, and they are for orientation, not targets or a
+diagnosis. The 800 m tier is the weakest evidence behind them:
+none of the 16 sources measured a cohort of elite men at 800 m race pace, and
+two of them are not peer-reviewed. Strideo targets middle-distance runners
+because 800 m and 1500 m form changes with effort: cadence, contact time and
+stride length all shift as a runner moves from threshold toward race pace.
 
 ## Getting started
 
@@ -135,7 +167,7 @@ clearest lever on all of it, which is why a second collection round is next.
 
 - Python 3.11
 - `ffmpeg` on your PATH, for video decoding
-- MediaPipe pose model weights, see below
+- Internet access on first run, to fetch the pose model weights
 
 ### Install
 
@@ -145,18 +177,23 @@ cd strideo
 pip install -r requirements-app.txt
 ```
 
-Dependencies are CPU-only; no GPU required.
+No GPU is required: the app runs on CPU. `requirements-app.txt` pins
+GPU-capable packages (`onnxruntime-gpu` and CUDA libraries) that fall back to
+CPU when no GPU is present. It is run on Linux (the Space's Docker image) and
+Windows; `onnxruntime-gpu` publishes no macOS build, so on a Mac replace it
+with `onnxruntime`.
 
 ### Model weights
 
 The trained StrideoNet model ships with the repo at `models/strideo_final.onnx`,
 so the default analysis path works on a fresh clone.
 
-MediaPipe needs a `.task` file that is too large to commit. Download the
-**Pose Landmarker Heavy** model from the
+MediaPipe's **Pose Landmarker Heavy** model is too large to commit; the app
+downloads it to `models/pose_landmarker_heavy.task` on first run. Offline,
+download it by hand from the
 [MediaPipe Models page](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)
-and place it at `models/pose_landmarker_heavy.task`. RTMPose-x weights, used
-only by the opt-in full analysis, are fetched automatically on first run.
+and place it there. RTMPose-x weights, used only by the kinematics engine, are
+also fetched automatically on first run.
 
 ### Run
 
@@ -167,23 +204,20 @@ streamlit run app/app.py
 Then open [http://localhost:8501](http://localhost:8501), go to **Upload**, and
 drop in a 4K 60 fps clip. Pace is entered by hand in the current version.
 
----
-
 ## Recording guide
 
 For best results:
 
 - **Camera:** iPhone 4K 60 fps, landscape orientation
-- **Position:** tripod or stable mount, side-on to the runner, about 13 m from
-  the running line, at roughly hip height
+- **Position:** tripod or stable mount, side-on to the runner, about 12.5 m from
+  the running line (the distance the accuracy figures were measured at), at
+  roughly hip height
 - **Framing:** keep the whole body in frame across the capture zone
 - **Clothing:** fitted top and shorts, so the landmarks track cleanly
 - **Pace:** steady-state effort, and note the target pace before recording
 
 The app's **Recording Guide** page has the full checklist and a plan view of the
 setup.
-
----
 
 ## Repository layout
 
@@ -199,7 +233,7 @@ strideo/
 │   │   ├── recording_guide.py  # Recording protocol
 │   │   └── ...                 # Privacy, terms and cookie policy pages
 │   ├── ui/                     # Shared components, styles, header and footer
-│   ├── utils/                  # Elite reference ranges
+│   ├── utils/                  # Elite reference ranges, session files, analytics consent
 │   └── assets/                 # Logo, favicon, legal text, figures
 ├── src/
 │   ├── preprocessing/          # Frame-rate conversion, pose estimation, contact detection
@@ -208,26 +242,29 @@ strideo/
 ├── models/
 │   └── strideo_final.onnx      # Trained StrideoNet, ~1.1 MB
 ├── Dockerfile                  # Image used by the Hugging Face Space
-├── requirements-app.txt        # App dependencies, CPU only
+├── docker-entrypoint.sh        # Container start-up
+├── requirements-app.txt        # App dependencies (GPU-capable, fall back to CPU)
 ├── packages.txt                # System packages for Hugging Face Spaces
+├── pyproject.toml              # Tool configuration
 └── run_app.sh                  # Convenience launch script
 ```
 
----
-
 ## Privacy
 
-Video is processed locally, or on the Hugging Face Space's server, and is not
-stored or transmitted elsewhere. No account or login is required.
+Run locally, video never leaves your machine. On the live demo, an upload is
+processed on the Hugging Face Space's server, and the clip is also sent to a
+Modal GPU for the RTMPose pass, as a temporary file deleted when that run
+ends. Uploads are deleted within an hour of your last activity. Page usage is
+recorded with Microsoft Clarity only if you choose "Allow", and the uploaded
+video is never recorded. No account or login is required.
 
 Full details: [Privacy Policy](https://fanfonim-strideo.hf.space/privacy_policy) ·
 [Terms of Service](https://fanfonim-strideo.hf.space/terms_of_service) ·
 [Cookie Policy](https://fanfonim-strideo.hf.space/cookie_policy)
 
-**Not medical advice.** Strideo is a research and coaching tool. Results should
-be interpreted alongside qualified coaching or sports science support.
-
----
+**Not medical advice.** Strideo is a research preview, not validated for
+coaching decisions. Results should be interpreted alongside qualified coaching
+or sports science support.
 
 ## License
 
