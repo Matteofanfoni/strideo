@@ -4,6 +4,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
+from typing import cast
 
 project_root = Path(__file__).parent.parent.parent
 app_dir = Path(__file__).parent.parent
@@ -35,7 +36,7 @@ from utils.usage_count import (  # noqa: E402
 )
 
 st.set_page_config(
-    page_title="Upload | strideo.it",
+    page_title="Upload | strideo.org",
     page_icon=str(app_dir / "assets" / "favicon.png"),
     layout="wide",
 )
@@ -345,6 +346,13 @@ st.markdown("<br>", unsafe_allow_html=True)
 # Runner info (profile + height for spatial calibration)
 # ─────────────────────────────────────────────────────────────
 
+#: Why height is required, on the field and where Analyze waits for it.
+HEIGHT_HELP = (
+    "Strideo sets the video's real-world scale from the runner's height, so "
+    "stride length, speed and vertical oscillation all depend on it. A wrong "
+    "height shifts every one of them; cadence and contact time do not use it."
+)
+
 EVENTS = [
     "800 m",
     "1500 m",
@@ -426,8 +434,17 @@ with st.container(border=True):
             "Sex", ["Male", "Female", "Other"], index=None, placeholder="Select…"
         )
     with r1c4:
+        # Required: every distance metric (stride length, speed, vertical
+        # oscillation, and the elite bands built from them) is scaled from
+        # it. Until 2026-12-18 it was optional and a blank silently became
+        # 175 cm, shifting those numbers with nothing on Results saying so.
         runner_height = st.number_input(
-            "Height (cm)", min_value=140, max_value=220, value=None, step=1
+            "Height (cm), required",
+            min_value=140,
+            max_value=220,
+            value=None,
+            step=1,
+            help=HEIGHT_HELP,
         )
 
     r2c1, r2c2, r2c3, r2c4 = st.columns(4)
@@ -806,6 +823,13 @@ with st.container():
             unsafe_allow_html=True,
         )
         analyze_clicked = False
+    elif runner_height is None:
+        st.markdown(
+            '<p class="helper-text">Enter the runner\'s height above to '
+            f"continue. {HEIGHT_HELP}</p>",
+            unsafe_allow_html=True,
+        )
+        analyze_clicked = False
     elif not clips_ready:
         st.markdown(
             '<p class="helper-text">Select pace and shoe type for each clip to '
@@ -916,9 +940,8 @@ if analyze_clicked and num_uploaded > 0:
             try:
                 fast_result = run_fast_path(
                     video_path,
-                    runner_height_cm=(
-                        float(runner_height) if runner_height is not None else 175.0
-                    ),
+                    # Required before Analyze shows (see the gating above).
+                    runner_height_cm=float(cast(int, runner_height)),
                     shoe_type=shoe_type,
                     shoe_sole_cm=shoe_sole_cm,
                     pace_level=pace_level,

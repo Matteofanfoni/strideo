@@ -15,7 +15,7 @@ from ui.styles import (  # noqa: E402
 )
 
 st.set_page_config(
-    page_title="Privacy Policy | strideo.it",
+    page_title="Privacy Policy | strideo.org",
     page_icon=str(app_dir / "assets" / "favicon.png"),
     layout="wide",
 )

@@ -41,7 +41,7 @@ from utils.engine_results import (  # noqa: E402
 )
 
 st.set_page_config(
-    page_title="Results | strideo.it",
+    page_title="Results | strideo.org",
     page_icon=str(app_dir / "assets" / "favicon.png"),
     layout="wide",
 )
@@ -934,17 +934,33 @@ parameters, and a second opinion on every metric.</p>
 # stride hold at cohort level, not per clip; oscillation and duty factor carry
 # no accuracy claim. StrideoNet stays the default result; this disclosure is
 # what makes that honest.
+# Shown where the elite verdicts are read, page and PDF alike. The verdicts
+# use StrideoNet's values (its result is the default), most of which carry no
+# accuracy figure, and the bands are literature estimates of uneven quality;
+# both facts belong next to the verdicts, not only in a collapsed expander.
+ELITE_CAVEAT = (
+    "Read these loosely. Of StrideoNet's numbers, only contact time has an "
+    "accuracy figure, and it matches a pace-only baseline; the others have "
+    "none yet. The bands are published estimates for elite runners, not "
+    "Strideo measurements, and not targets: the 800 m tier is the least "
+    "supported (the sources include no men's measurement at 800 m race "
+    "pace), and the 1500 m and 800 m oscillation bands are extrapolated."
+)
+
 ACCURACY_SCOPE_NOTE = (
-    "Which of these numbers have an accuracy figure: only StrideoNet's ground "
-    "contact time has been checked against hand annotation, and on the "
-    "5-runner test group it matched a simple baseline that never sees the "
-    "video (7.57 ms against 7.67 ms for the average contact time at each "
-    "pace), measured against annotation that resolves to one frame (16.7 ms). "
-    "StrideoNet's cadence, stride length and vertical oscillation have no "
-    "accuracy figure yet. The deterministic kinematics engine's cadence and "
-    "stride length have been checked against hand annotation across that "
-    "group: cadence closely, stride on average but not clip by clip. Vertical "
-    "oscillation and duty factor carry no accuracy claim for either method."
+    "Which of these numbers have an accuracy figure. StrideoNet: only its "
+    "ground contact time has been checked against hand annotation, and on "
+    "the 5-runner test group it matched a simple baseline that never sees "
+    "the video (7.57 ms against 7.67 ms for the average contact time at each "
+    "pace); its cadence, stride length and vertical oscillation have no "
+    "accuracy figure yet. The deterministic kinematics engine: its ground "
+    "contact time agrees with hand annotation at 3.99 ms on average across "
+    "the same 45 clips, but with constants fitted on that same group, so it "
+    "is not a figure for a new runner; its cadence and stride length were "
+    "checked too, cadence closely, stride on average but not clip by clip. "
+    "The annotation resolves to one frame (16.7 ms), so no figure here times "
+    "a single footstrike. Vertical oscillation and duty factor carry no "
+    "accuracy claim for either method."
 )
 
 
@@ -1108,9 +1124,11 @@ def _render_header_strip(r, m, pre):
     # picker) - pace is deliberately not repeated in it, that's the "Pace"
     # pill's own job.
     cal_tip = _info_tip(
-        "How confidently the runner's declared height fixed the pixel-to-"
-        "metre scale used for every distance metric on this clip. 0-1, "
-        "higher is better."
+        "How well the runner's body could be measured in the video to set the "
+        "pixel-to-metre scale used for every distance metric: how many frames "
+        "each body segment was seen in, whether its proportions look plausible, "
+        "and how clearly one side faced the camera. 0-1, higher is better; the "
+        "colours are rules of thumb. It does not check the height entered."
     )
     # The one number in this strip that had no explanation at all, and
     # the label's "(norm.)" reads as "normalised" when the value is the
@@ -1853,7 +1871,9 @@ if results_with_metrics:
             "not yet the model reading contact time from your video. The "
             "deterministic kinematics engine's own figure is lower "
             "(3.99±3.60 ms), though not earned the same way: its constants "
-            "were fitted on the same clips it is scored on. Both are "
+            "were fitted on the same clips it is scored on, and it is "
+            "flattered by about 0.19 ms because the contacts it drops are "
+            "the hard ones. Both are "
             "measured against hand annotation of the same 60 fps video, "
             "which resolves to one frame (16.7 ms): they show how well a "
             "clip's average agrees, not the timing of any single footstrike "
@@ -1944,10 +1964,13 @@ if results_with_metrics:
                     '<p class="section-sub">A second, independent computer-vision '
                     "method - RTMPose-x pose estimation plus per-contact ground-"
                     "contact detection - run separately from StrideoNet's neural "
-                    "network. Its own numbers are shown alongside StrideoNet's "
-                    "throughout Calculated Metrics above, source-labeled. Below: "
-                    "contact-by-contact timing and strike-pattern detection for "
-                    "every footstrike it found.</p>",
+                    "network. How far its numbers differ from StrideoNet's is "
+                    "shown under Calculated Metrics above, and both are charted "
+                    "below. Also below: the timing of every footstrike it "
+                    "found, and its strike pattern (an automatic estimate, not "
+                    "checked against hand annotation). A single footstrike's "
+                    "timing is not more precise than one frame of the video "
+                    "(16.7 ms at 60 fps).</p>",
                     unsafe_allow_html=True,
                 )
                 _render_contact_tracker(analysis, r.get("strike_pattern"))
@@ -1958,8 +1981,7 @@ if results_with_metrics:
                     '<p class="section-sub">The deterministic kinematics engine, '
                     "a second, independent computer-vision method (RTMPose-x + "
                     "per-contact detection), is still running on this clip. Its "
-                    "numbers will appear here and alongside StrideoNet's above "
-                    "in a few seconds.</p>",
+                    "numbers will appear here when it finishes.</p>",
                     unsafe_allow_html=True,
                 )
             else:
@@ -2143,9 +2165,11 @@ if results_with_metrics:
             )
         st.markdown(
             f'<p class="section-sub">StrideoNet\'s result against indicative '
-            f"reference ranges {_er_basis_copy}. The bands span roughly 95% of elite "
-            "runners, so they are wide on purpose - orientation, not a "
-            "pass/fail.</p>",
+            f"reference ranges {_er_basis_copy}. Each band is the modelled elite "
+            "value plus or minus two standard deviations of the spread between "
+            "published elite athletes, so it is wide on purpose - orientation, "
+            "not a pass/fail.</p>"
+            f'<p class="section-sub">{ELITE_CAVEAT}</p>',
             unsafe_allow_html=True,
         )
 
@@ -2211,7 +2235,8 @@ if results_with_metrics:
             '<a href="https://doi.org/10.1080/17461391.2018.1554707" '
             'target="_blank">Eur. J. Sport Sci.</a>; Folland et&nbsp;al. (2017), '
             '<a href="https://doi.org/10.1249/MSS.0000000000001245" '
-            'target="_blank">Med. Sci. Sports Exerc.</a></p>',
+            'target="_blank">Med. Sci. Sports Exerc.</a>. The band widths also '
+            "draw on two supporting sources that are not peer-reviewed.</p>",
             unsafe_allow_html=True,
         )
 
@@ -2495,10 +2520,10 @@ def _generate_pdf(results_data):
     elements.append(
         Paragraph(
             "Strideo is an open-source toolkit that turns ordinary training footage of a "
-            "middle-distance runner into objective biomechanical data: cadence, ground "
+            "middle-distance runner into running metrics: cadence, ground "
             "contact time, stride length, and vertical oscillation - with no markers, no "
-            "wearables, and no lab. Built for 800 m and 1500 m athletes, it surfaces the "
-            "mechanical details that coaches measure intuitively. By default, results come "
+            "wearables, and no lab. Built for 800 m and 1500 m athletes, it is a "
+            "research preview, not validated for coaching decisions. By default, results come "
             "from StrideoNet - a trained machine learning model, specifically a FiLM "
             "pace-conditioned 2D CNN - that reads pose data directly, without a second pose "
             "model, strike-pattern classification, or per-contact detection. Where a clip "
@@ -2608,66 +2633,89 @@ def _generate_pdf(results_data):
         elements.append(_pill_table(vid_pills, per_row=3))
 
         # ── Calculated Metrics ────────────────────────────────
-        source_label = (
-            "Second check (deterministic kinematics engine)"
-            if r.get("has_full_analysis")
-            else "Result (StrideoNet)"
-        )
-        elements.append(Paragraph(f"Calculated Metrics: {source_label}", sub_head))
-        osc_leg = fmt(m.get("oscillation_leg_ratio"), 3)
-        metrics_rows = [
-            ["Metric", "Value", "+/- Std", "Notes"],
-            [
-                "Cadence",
-                f"{fmt(m['cadence_spm'], 0)} spm",
-                _std_pdf_cell(m["cadence_std"], 1, "spm"),
-                "",
-            ],
-            [
-                "Ground Contact Time",
-                f"{fmt(m['gct_ms'], 0)} ms",
-                _std_pdf_cell(m["gct_std"], 1, "ms"),
-                "",
-            ],
-            [
-                "Stride Length",
-                f"{fmt(m['stride_length_m'], 2)} m",
-                _std_pdf_cell(m["stride_length_std"], 2, "m"),
-                "",
-            ],
-            [
-                "Vertical Oscillation",
-                f"{fmt(m['oscillation_cm'], 1)} cm",
-                "",
-                f"{osc_leg}x leg",
-            ],
-            ["Flight Time", f"{fmt(m['flight_time_ms'], 0)} ms", "", ""],
-            ["Duty Factor", fmt(m["duty_factor"], 3), "", ""],
-            [
-                "Speed",
-                f"{fmt(m['velocity_kmh'], 1)} km/h ({fmt(m['velocity_ms'], 2)} m/s)",
-                "",
-                "",
-            ],
-            ["Pace", m.get("pace_per_km", "-") + "/km", "", ""],
-            [
-                "Vertical Oscillation Ratio",
-                f"{fmt(m['vertical_oscillation_ratio'], 1)}%",
-                "",
-                Paragraph("of step length; lower = less vertical motion", cell_wrap),
-            ],
-        ]
-        cw = [CONTENT_W * f for f in (0.36, 0.24, 0.22, 0.18)]
-        if not any(row[2] for row in metrics_rows[1:]):
-            # No spread to report at all (a StrideoNet result): drop the
-            # column rather than print an empty "+/- Std" header over it.
-            metrics_rows = [[a, b, d] for a, b, _, d in metrics_rows]
-            cw = [CONTENT_W * f for f in (0.36, 0.30, 0.34)]
-        elements.append(_data_table(metrics_rows, cw))
+        # Same order and sources as the page: StrideoNet's result first (the
+        # default, as under "StrideoNet Calculated Metrics"), then the engine's
+        # own table, labelled, when it ran. Until 2026-12-18 the PDF led with
+        # whichever was "best available", so its headline table was the
+        # engine's while the page's was StrideoNet's.
+        def _metrics_table(vals, engine: bool):
+            osc_leg = fmt(vals.get("oscillation_leg_ratio"), 3)
+            osc_note = (
+                f"{osc_leg}x leg; a fitted correction, not checked against a "
+                "tolerance"
+                if engine
+                else f"{osc_leg}x leg"
+            )
+            rows = [
+                ["Metric", "Value", "+/- Std", "Notes"],
+                [
+                    "Cadence",
+                    f"{fmt(vals['cadence_spm'], 0)} spm",
+                    _std_pdf_cell(vals["cadence_std"], 1, "spm"),
+                    "",
+                ],
+                [
+                    "Ground Contact Time",
+                    f"{fmt(vals['gct_ms'], 0)} ms",
+                    _std_pdf_cell(vals["gct_std"], 1, "ms"),
+                    "",
+                ],
+                [
+                    "Stride Length",
+                    f"{fmt(vals['stride_length_m'], 2)} m",
+                    _std_pdf_cell(vals["stride_length_std"], 2, "m"),
+                    "",
+                ],
+                [
+                    "Vertical Oscillation",
+                    f"{fmt(vals['oscillation_cm'], 1)} cm",
+                    "",
+                    Paragraph(osc_note, cell_wrap),
+                ],
+                ["Flight Time", f"{fmt(vals['flight_time_ms'], 0)} ms", "", ""],
+                ["Duty Factor", fmt(vals["duty_factor"], 3), "", ""],
+                [
+                    "Speed",
+                    f"{fmt(vals['velocity_kmh'], 1)} km/h "
+                    f"({fmt(vals['velocity_ms'], 2)} m/s)",
+                    "",
+                    "",
+                ],
+                ["Pace", vals.get("pace_per_km", "-") + "/km", "", ""],
+                [
+                    "Vertical Oscillation Ratio",
+                    f"{fmt(vals['vertical_oscillation_ratio'], 1)}%",
+                    "",
+                    Paragraph(
+                        "of step length; lower = less vertical motion; never "
+                        "compared with a reference",
+                        cell_wrap,
+                    ),
+                ],
+            ]
+            widths = [CONTENT_W * f for f in (0.36, 0.24, 0.22, 0.18)]
+            if not any(row[2] for row in rows[1:]):
+                # No spread to report at all (a StrideoNet result): drop the
+                # column rather than print an empty "+/- Std" header over it.
+                rows = [[a, b, d] for a, b, _, d in rows]
+                widths = [CONTENT_W * f for f in (0.36, 0.30, 0.34)]
+            return _data_table(rows, widths)
+
+        m_nn_pdf = _cross_clip_metrics(r)
+        elements.append(Paragraph("Calculated Metrics: Result (StrideoNet)", sub_head))
+        elements.append(_metrics_table(m_nn_pdf, engine=False))
         elements.append(Paragraph(ACCURACY_SCOPE_NOTE, note))
 
         m_fast_pdf = r.get("metrics_fast")
         if r.get("has_full_analysis") and m_fast_pdf is not None:
+            elements.append(
+                Paragraph(
+                    "Calculated Metrics: Second check (deterministic "
+                    "kinematics engine)",
+                    sub_head,
+                )
+            )
+            elements.append(_metrics_table(m, engine=True))
             _pdf_deltas = [
                 ("Cadence", "cadence_spm", 0, "spm"),
                 ("GCT", "gct_ms", 0, "ms"),
@@ -2735,8 +2783,10 @@ def _generate_pdf(results_data):
                 Paragraph(
                     "StrideoNet's result against indicative reference ranges "
                     f"for elite {_pdf_sex_label} "
-                    f"middle-distance runners {_pdf_basis_copy}. The bands span "
-                    "roughly 95% of elite runners - orientation, not a pass/fail.",
+                    f"middle-distance runners {_pdf_basis_copy}. Each band is "
+                    "the modelled elite value plus or minus two standard "
+                    "deviations of the spread between published elite "
+                    "athletes - orientation, not a pass/fail. " + ELITE_CAVEAT,
                     note,
                 )
             )
@@ -2758,6 +2808,17 @@ def _generate_pdf(results_data):
                 range_rows.append([name, val_str, range_str, verdict])
             cw_r = [CONTENT_W * f for f in (0.30, 0.20, 0.22, 0.28)]
             elements.append(_data_table(range_rows, cw_r))
+            elements.append(
+                Paragraph(
+                    "Sources: Hanley, Merlino and Bissas (2022), Front. Sports "
+                    "Act. Living; Hanley et al. (2023), Scand. J. Med. Sci. "
+                    "Sports; Burns et al. (2021), Sci. Rep.; Preece, Bramah and "
+                    "Mason (2019), Eur. J. Sport Sci.; Folland et al. (2017), "
+                    "Med. Sci. Sports Exerc. The band widths also draw on two "
+                    "supporting sources that are not peer-reviewed.",
+                    note,
+                )
+            )
         elements.append(Spacer(1, 4 * mm))
 
     # ─────────────────────────────────────────────────────────────
@@ -2766,10 +2827,16 @@ def _generate_pdf(results_data):
     if len(results_data) >= 2:
         elements.append(_hr(thick=2, color=TEAL, before=4, after=4))
         elements.append(Paragraph("Cross-Run Comparison", sec_head))
+        # StrideoNet for every row, as on the page: "best available" would
+        # mix engine rows with StrideoNet rows, and the two methods differ
+        # systematically (see _cross_clip_metrics).
+        elements.append(
+            Paragraph("StrideoNet's result for every run, so the rows compare.", note)
+        )
         header = ["Run", "Cadence", "GCT", "Stride", "Osc.", "Speed"]
         rows = [header]
         for rn, r in enumerate(results_data, start=1):
-            m = r["metrics"]
+            m = _cross_clip_metrics(r)
             rows.append(
                 [
                     f"Run {rn}  {r['video_name']}",

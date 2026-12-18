@@ -16,7 +16,7 @@ from ui.styles import (  # noqa: E402
 )
 
 st.set_page_config(
-    page_title="Recording Guide | strideo.it",
+    page_title="Recording Guide | strideo.org",
     page_icon=str(app_dir / "assets" / "favicon.png"),
     layout="wide",
 )
@@ -304,8 +304,9 @@ st.markdown(
 itself.</h1>
 <p class="guide-lead">Pose estimation is only as good as the geometry you hand
 it, and four rules cover almost every failed analysis. Every distance below is
-the setup that captured the validation dataset: follow it for the most accurate
-result. Both of Strideo's analysis methods read the same pose data.</p>
+the setup Strideo's accuracy figures were measured at: follow it for the most
+accurate result. Both of Strideo's analysis methods start from pose landmarks
+tracked in the same clip, so both depend on the same setup.</p>
 """,
     unsafe_allow_html=True,
 )

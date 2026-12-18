@@ -51,7 +51,7 @@ independent checks back this rather than one:
 - It repairs the section 6.3 regime join. The two regimes come from
   different cohorts and meet at 22-24 km/h; undoing the adjustment cuts the
   contact-time discontinuity there from about 9% to about 2%, and the duty
-  factor discontinuity from 6.5% to 1.1%. Neither cohort was consulted about
+  factor discontinuity from 6.57% to 1.25%. Neither cohort was consulted about
   the other, so agreeing better after the undo is evidence the adjustment
   was the thing in the way.
 

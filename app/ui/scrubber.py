@@ -301,14 +301,16 @@ def encode_strideonet_video(
         )
     hud_lines = [
         "StrideoNet result",
-        f"Cadence  : {metrics['cadence_spm']:.1f} spm",
-        f"GCT      : {metrics['gct_ms']:.1f} ms",
+        # Same precision as the Results page and PDF: the reference resolves
+        # to one frame (16.7 ms), so a tenth of a millisecond is false detail.
+        f"Cadence  : {metrics['cadence_spm']:.0f} spm",
+        f"GCT      : {metrics['gct_ms']:.0f} ms",
         f"Stride   : {metrics['stride_length_m']:.2f} m",
-        f"Osc      : {metrics['oscillation_cm']:.2f} cm "
+        f"Osc      : {metrics['oscillation_cm']:.1f} cm "
         f"({metrics['oscillation_leg_ratio']:.3f}x leg)",
         f"Velocity : {metrics['velocity_ms']:.2f} m/s "
         f"({metrics['pace_per_km']}/km)",
-        f"Flight   : {metrics['flight_time_ms']:.1f} ms   "
+        f"Flight   : {metrics['flight_time_ms']:.0f} ms   "
         f"Duty: {metrics['duty_factor']:.3f}",
         f"VO ratio : {metrics['vertical_oscillation_ratio']:.1f} %",
         f"Cal      : conf={metrics['calibration_confidence']:.2f}",

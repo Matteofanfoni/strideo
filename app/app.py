@@ -18,7 +18,7 @@ from ui.styles import (  # noqa: E402
 from ui.recaptcha import render_recaptcha, verify_recaptcha  # noqa: E402
 
 st.set_page_config(
-    page_title="strideo.it",
+    page_title="strideo.org",
     page_icon=str(app_dir / "assets" / "favicon.png"),
     layout="wide",
 )
@@ -427,12 +427,12 @@ try:
     _CONTACT_ENDPOINT = st.secrets.get("contact_endpoint", "")
     # FormSubmit refuses server-side posts that lack a web Referer/Origin
     # ("open this page through a web server"); send a plausible one.
-    _CONTACT_REFERER = st.secrets.get("contact_referer", "https://strideo.it")
+    _CONTACT_REFERER = st.secrets.get("contact_referer", "https://strideo.org")
     _RECAPTCHA_SITE_KEY = st.secrets.get("recaptcha_site_key", "")
     _RECAPTCHA_SECRET_KEY = st.secrets.get("recaptcha_secret_key", "")
 except Exception:
     _CONTACT_ENDPOINT = ""
-    _CONTACT_REFERER = "https://strideo.it"
+    _CONTACT_REFERER = "https://strideo.org"
     _RECAPTCHA_SITE_KEY = ""
     _RECAPTCHA_SECRET_KEY = ""
 
@@ -590,10 +590,11 @@ with hero_left:
         """
 <p class="eyebrow">running gait analysis · open source</p>
 <h1 class="hero-title">Your stride,<br>
-<span class="hero-grad">measured</span> not guessed.</h1>
-<p class="hero-lead">Strideo turns side-on smartphone clips into calibrated
-biomechanics (cadence, ground contact time, stride length and
-vertical oscillation) using pose estimation instead of lab hardware.</p>
+<span class="hero-grad">measured</span> from a phone.</h1>
+<p class="hero-lead">Strideo turns side-on smartphone clips into running
+metrics (cadence, ground contact time, stride length and vertical
+oscillation) using pose estimation instead of lab hardware. A research
+preview: see how it was evaluated below.</p>
 """,
         unsafe_allow_html=True,
     )
@@ -656,10 +657,10 @@ _PIPELINE_STEPS = [
         "03",
         "StrideoNet",
         "An original FiLM pace-conditioned 2D CNN reads the landmarks "
-        "directly and predicts cadence, ground contact time, stride length "
-        "and vertical oscillation, without running a second pose model or "
-        "detecting individual footstrikes.",
-        "≤10ms GCT MAE",
+        "directly and predicts cadence, ground contact time and vertical "
+        "oscillation; stride length follows from its cadence and the measured "
+        "speed. No second pose model, no individual footstrikes.",
+        "default result",
     ),
     (
         "04",
@@ -667,8 +668,8 @@ _PIPELINE_STEPS = [
         "A second, independent computer-vision pre-trained model, "
         "RTMPose-x, adds hip and ankle landmarks and feeds a deterministic "
         "engine that detects initial contact and toe-off per footstrike "
-        "using fixed rules (on request).",
-        "opt-in",
+        "using fixed rules. It starts automatically on every upload.",
+        "second check",
     ),
 ]
 
@@ -802,7 +803,7 @@ with val_right:
 <span class="valcard-mark"></span>
 <h3 class="valcard-title">Deterministic kinematics engine</h3>
 <p class="valcard-body">A physics approach to deriving kinematic metrics
-from velocity and displacement, with its output compared contact by contact
+from velocity and displacement, with each clip's average contact time compared
 against manual Kinovea-annotated ground truth on the same 45-clip cohort,
 against the same &plusmn;10&nbsp;ms ground-contact tolerance; it also runs
 forefoot-vs-heel strike-pattern detection and features a two-pass ground
@@ -869,10 +870,9 @@ with about_col:
 <p class="prose">I'm Matteo, an IB student with an interest in both running and
 artificial intelligence, and this project is where those two worlds meet. As a
 competitive 800 m and 1500 m runner, I've spent years feeling the small
-mechanical details that separate a clean race from a sloppy one. GPS running
-watches can already estimate cadence, ground contact time, stride length and
-vertical oscillation from a wrist IMU, but the model behind those numbers is
-closed and the hardware isn't cheap. I wanted an open-source alternative that
+mechanical details that separate a clean race from a sloppy one. Some running
+watches and sensors report these metrics, but their models are closed and the
+hardware isn't cheap. I wanted an open-source alternative that
 needs nothing but a phone: a computer-vision pipeline that tracks an athlete's
 joints and stride patterns from ordinary training footage, with room to surface
 more of the movement picture than a single wrist sensor ever could.</p>
@@ -902,7 +902,7 @@ with cta_col:
         """
 <div class="cta-mark">
   <p class="eyebrow">MIT licensed</p>
-  <h2 class="cta-h2">Run it on your own athletes tonight.</h2>
+  <h2 class="cta-h2">Try it on your own clips tonight.</h2>
 </div>
 """,
         unsafe_allow_html=True,

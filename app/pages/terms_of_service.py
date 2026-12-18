@@ -15,7 +15,7 @@ from ui.styles import (  # noqa: E402
 )
 
 st.set_page_config(
-    page_title="Terms of Service | strideo.it",
+    page_title="Terms of Service | strideo.org",
     page_icon=str(app_dir / "assets" / "favicon.png"),
     layout="wide",
 )
