@@ -252,9 +252,10 @@ strideo/
 ## Privacy
 
 Run locally, video never leaves your machine. On the live demo, an upload is
-processed on the Hugging Face Space's server, and the clip is also sent to a
-Modal GPU for the RTMPose pass, as a temporary file deleted when that run
-ends. Uploads are deleted within an hour of your last activity. Page usage is
+processed on the Hugging Face Space's server, and the video stream alone (no
+audio or embedded metadata) is also sent to a Modal GPU for the RTMPose pass.
+Uploads are deleted from the server within an hour of your last activity;
+Modal keeps the copy it receives for up to 7 days, then deletes it. Page usage is
 recorded with Microsoft Clarity only if you choose "Allow", and the uploaded
 video is never recorded. No account or login is required.
 

@@ -663,8 +663,9 @@ with st.container():
 
     st.markdown(
         '<p class="up-note muted" style="margin-bottom:24px !important;">'
-        "Clips are used only for your analysis and are deleted within an "
-        "hour of your last activity. See the "
+        "Clips are used only for your analysis. They are deleted from our "
+        "server within an hour of your last activity, and the copy our GPU "
+        "provider receives within 7 days. See the "
         '<a href="/privacy_policy" target="_blank">'
         "Privacy Policy</a> for details.</p>",
         unsafe_allow_html=True,
