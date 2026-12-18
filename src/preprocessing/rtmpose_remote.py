@@ -16,8 +16,10 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import subprocess
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable, Optional, Tuple
 
@@ -228,6 +230,60 @@ def _array(payload: dict, key: str) -> np.ndarray:
     return np.frombuffer(payload[key], dtype=np.float32).reshape(shape).copy()
 
 
+def upload_bytes(video_path: str) -> bytes:
+    """The clip as it may leave the server: its first video stream only.
+
+    A phone video carries audio, data tracks and container tags (an iPhone
+    clip stores GPS coordinates and the device model), none of which pose
+    extraction needs. This copies the video stream without re-encoding, so
+    every decoded frame is bit-identical, and drops everything else. The
+    video stream's own tags are kept so that a legacy ``rotate`` tag
+    survives on older ffmpeg; only its ``creation_time`` is cleared.
+
+    The copy is written next to the input, inside the session folder the
+    deletion sweeper covers, read into memory and removed at once.
+
+    Raises:
+        RemoteRTMPoseError: If ffmpeg fails. The caller then runs RTMPose
+            locally rather than send the unstripped file.
+    """
+    src = Path(video_path)
+    tmp = src.with_name(f"{src.stem}.upload-{uuid.uuid4().hex[:8]}{src.suffix}")
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        str(src),
+        "-map",
+        "0:v:0",
+        "-c",
+        "copy",
+        "-map_metadata",
+        "-1",
+        "-map_metadata:s:v:0",
+        "0:s:v:0",
+        "-metadata:s:v:0",
+        "creation_time=",
+        "-map_chapters",
+        "-1",
+        str(tmp),
+    ]
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        if done.returncode != 0:
+            raise RemoteRTMPoseError(
+                f"could not strip the clip for upload: {done.stderr.strip()[-300:]}"
+            )
+        return tmp.read_bytes()
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RemoteRTMPoseError(f"could not strip the clip for upload: {exc}") from exc
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def extract_rtmpose_remote(
     video_path: str,
     n_frames: Optional[int],
@@ -273,7 +329,9 @@ def extract_rtmpose_remote(
             import modal
 
             cls = modal.Cls.from_name(APP_NAME, CLS_NAME)
-        video = Path(video_path).read_bytes()
+        video = upload_bytes(video_path)
+    except RemoteRTMPoseError:
+        raise
     except Exception as exc:
         raise RemoteRTMPoseError(f"cannot start Modal call: {exc}") from exc
 

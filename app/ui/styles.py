@@ -1,13 +1,45 @@
 """Shared CSS and UI components for the Strideo Streamlit app."""
 
+import mimetypes
+
 import streamlit as st
+
+# The fonts are served from app/static/fonts (server.enableStaticServing), not
+# Google Fonts: a request to Google on every page load sent each visitor's IP
+# address there before any consent choice, and the privacy policy named no
+# such recipient. Python 3.11's mimetypes does not know .woff2; without this,
+# Streamlit's static handler serves the fonts as application/octet-stream.
+mimetypes.add_type("font/woff2", ".woff2")
 
 # ─────────────────────────────────────────────────────────────
 # CSS building blocks
 # ─────────────────────────────────────────────────────────────
 
-_BASE_CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+_LATIN = (
+    "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, "
+    "U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, "
+    "U+2212, U+2215, U+FEFF, U+FFFD"
+)
+_LATIN_EXT = (
+    "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, "
+    "U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, "
+    "U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF"
+)
+#: (CSS family, file stem, weight range). Each file is a variable font.
+_FONT_FILES = (
+    ("Space Grotesk", "spacegrotesk", "600 700"),
+    ("Inter", "inter", "400 700"),
+    ("JetBrains Mono", "jetbrainsmono", "400 600"),
+)
+FONT_FACE_CSS = "\n".join(
+    f"@font-face{{font-family:'{family}';font-style:normal;font-weight:{weights};"
+    f"font-display:swap;src:url('/app/static/fonts/{stem}-{subset}.woff2') "
+    f"format('woff2');unicode-range:{ranges};}}"
+    for family, stem, weights in _FONT_FILES
+    for subset, ranges in (("latin-ext", _LATIN_EXT), ("latin", _LATIN))
+)
+
+_BASE_CSS = FONT_FACE_CSS + """
 
 :root{
   /* ── Surfaces ── */

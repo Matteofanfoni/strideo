@@ -15,6 +15,12 @@ That still needed traffic: a folder outlived the hour until someone else
 opened a page, which on a quiet Space could be days. So the
 first page run in a process also starts a background sweeper, and the idle
 limit plus the sweep interval add up to exactly the hour the policy states.
+
+The folder is not the only copy: the Results page's scrubber caches decoded
+frames and the annotated video in process memory, and those caches outlive
+the folder unless something clears them. A cache registers with
+``register_on_removed`` and is cleared by the same sweep that deletes a
+folder, so the footage in memory keeps the same hour.
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Callable, List, Optional
 
 #: The hour the privacy policy promises, from last activity to deletion.
 PROMISED_MAX_S = 3600
@@ -40,6 +46,20 @@ _sweeper_lock = threading.Lock()
 _stop_sweeper = threading.Event()
 
 _last_sweep = 0.0
+
+#: Called after a sweep that deleted at least one folder.
+_on_removed: List[Callable[[], None]] = []
+
+
+def register_on_removed(callback: Callable[[], None]) -> None:
+    """Run ``callback`` whenever a sweep deletes a session folder.
+
+    For in-memory copies of a visitor's footage (the scrubber's caches),
+    which must go when the folder does. Registering the same callback twice
+    (a module re-import) keeps one.
+    """
+    if callback not in _on_removed:
+        _on_removed.append(callback)
 
 
 def sessions_root() -> Path:
@@ -93,6 +113,12 @@ def sweep_idle_sessions(
                 removed += 1
         except OSError:
             pass
+    if removed:
+        for callback in list(_on_removed):
+            try:
+                callback()
+            except Exception:  # noqa: BLE001 - one failed clear must not stop the rest
+                pass
     return removed
 
 

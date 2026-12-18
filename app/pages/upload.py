@@ -542,6 +542,15 @@ uploads_dir = session_dir(st.session_state["session_id"])
 MAX_CLIPS = 3
 VALID_EXTS = {".mp4", ".mov", ".m4v", ".avi", ".webm"}
 
+#: Required before the uploader enables. Matches the privacy policy's
+#: sections on sensitive information and minors, and the Terms' age clause.
+UPLOAD_CONSENT_LABEL = (
+    "I'm 18 or older, or I'm uploading for a runner under 18 with their "
+    "parent's or guardian's consent. I agree to the video, and the body "
+    "landmarks extracted from it, being processed as the "
+    "[Privacy Policy](/privacy_policy) describes."
+)
+
 # Pace label (shown) → pace_level string understood by the strike classifier
 # (src/preprocessing/ground_contact.py) and the NN normaliser. "threshold"
 # biases toward a heel prior; "1500m"/"800m" toward forefoot.
@@ -632,12 +641,20 @@ with st.container():
         unsafe_allow_html=True,
     )
 
+    # Consent before anything is uploaded: a selected clip is written to the
+    # session folder at once, so ticking this after the upload would be too
+    # late. The privacy policy processes body landmarks (biometric data) on
+    # consent and lets a parent or guardian consent for a runner under 18;
+    # this is where that consent is given.
+    upload_consent = st.checkbox(UPLOAD_CONSENT_LABEL, key="upload_consent")
+
     uploaded_files = st.file_uploader(
         "Upload clips",
         type=sorted(e.lstrip(".") for e in VALID_EXTS),
         accept_multiple_files=True,
         key="clip_uploader",
         label_visibility="collapsed",
+        disabled=not upload_consent,
     )
     # Analytics funnel step 1: once per session, the first time a clip is added.
     if uploaded_files and not st.session_state.get("clarity_upload_started"):
@@ -775,7 +792,13 @@ with st.container():
     # which looked like an inert copy of the real button below it rather than a
     # status message. Plain text (same .helper-text style as the "ready" status
     # line further down) reads as a notice instead.
-    if num_uploaded == 0:
+    if not upload_consent:
+        st.markdown(
+            '<p class="helper-text">Tick the consent box above to upload clips.</p>',
+            unsafe_allow_html=True,
+        )
+        analyze_clicked = False
+    elif num_uploaded == 0:
         st.markdown(
             '<p class="helper-text">Please upload at least one clip to '
             "continue.</p>",

@@ -2,6 +2,9 @@
 enableXsrfProtection = false
 enableCORS = false
 maxUploadSize = 500
+# Serves app/static/ at /app/static/: the self-hosted fonts (app/ui/styles.py),
+# so no page load sends a visitor's IP address to Google Fonts.
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false

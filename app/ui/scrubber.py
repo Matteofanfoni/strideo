@@ -209,6 +209,16 @@ def _encode_annotated_video(
             pass
 
 
+# Both caches hold a visitor's footage in process memory, keyed by a path in
+# their session folder. They go when the sweep deletes any folder, so footage
+# never outlives the hour the privacy policy promises; an active visitor's
+# entries are rebuilt on their next request.
+from utils.session_files import register_on_removed  # noqa: E402
+
+register_on_removed(_load_frames.clear)
+register_on_removed(_encode_annotated_video.clear)
+
+
 def _cache_token(path: str) -> str:
     """Cheap content fingerprint (mtime + size) to key the frame cache."""
     try:
