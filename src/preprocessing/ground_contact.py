@@ -466,7 +466,7 @@ def prune_spurious_contacts(
         fps: video frame rate.
         velocity_ms: runner velocity estimate in m/s (from pace_estimator).
         leg_length_m: runner leg length in metres (from calibration).
-        cadence_band_frac: ±width of the cadence band (default 0.25 = ±25 %).
+        cadence_band_frac: ±width of the cadence band (default 0.30 = ±30 %).
         min_vis: minimum visibility for foot-landmark altitude check.
 
     Returns:
@@ -2085,7 +2085,9 @@ def detect_ground_contacts(
     prune_spurious: bool = False,
     velocity_ms: Optional[float] = None,
     leg_length_m: Optional[float] = None,
-    cadence_band_frac: float = 0.25,
+    # 0.30 like every live caller and prune_spurious_contacts itself; this
+    # default read 0.25 until 2026-12-18, but no caller ever used it.
+    cadence_band_frac: float = 0.30,
     interpolate_missing: bool = False,
     gate_landmark_bounds: bool = False,
     resolution_width: Optional[float] = None,

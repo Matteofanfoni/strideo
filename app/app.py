@@ -419,59 +419,70 @@ _ASSETS_DIR = Path(__file__).parent / "assets"
 
 
 # ─────────────────────────────────────────────────────────────
-# Contact dialog (server-side POST to FormSubmit; the endpoint lives in
-# .streamlit/secrets.toml, gitignored, and never reaches the browser).
+# Contact dialog (server-side POST to Resend's email API; the key and the
+# inbox live in .streamlit/secrets.toml, gitignored, and never reach the
+# browser). Resend's test sender delivers only to the address of the Resend
+# account itself, so `contact_to` must be that account's email.
 # ─────────────────────────────────────────────────────────────
 
+_RESEND_URL = "https://api.resend.com/emails"
+_CONTACT_FROM = "Strideo contact <onboarding@resend.dev>"
+
 try:
-    _CONTACT_ENDPOINT = st.secrets.get("contact_endpoint", "")
-    # FormSubmit refuses server-side posts that lack a web Referer/Origin
-    # ("open this page through a web server"); send a plausible one.
-    _CONTACT_REFERER = st.secrets.get("contact_referer", "https://strideo.org")
+    _RESEND_API_KEY = st.secrets.get("resend_api_key", "")
+    _CONTACT_TO = st.secrets.get("contact_to", "")
     _RECAPTCHA_SITE_KEY = st.secrets.get("recaptcha_site_key", "")
     _RECAPTCHA_SECRET_KEY = st.secrets.get("recaptcha_secret_key", "")
 except Exception:
-    _CONTACT_ENDPOINT = ""
-    _CONTACT_REFERER = "https://strideo.org"
+    _RESEND_API_KEY = ""
+    _CONTACT_TO = ""
     _RECAPTCHA_SITE_KEY = ""
     _RECAPTCHA_SECRET_KEY = ""
 
 
-def _send_contact(name: str, email: str, category: str, message: str):
-    """POST the inquiry to the configured FormSubmit AJAX endpoint.
+def _send_contact(name: str, email: str, category: str, message: str) -> bool:
+    """Email the inquiry to the site owner through Resend.
 
-    Returns (ok, message). FormSubmit returns HTTP 200 even when it is asking
-    you to confirm the address, so we inspect the JSON ``success`` flag and
-    surface its ``message`` rather than trusting the status code alone.
+    Returns True only when Resend accepted the email (HTTP 200 with an
+    ``id``). Any other outcome, a refusal, a non-JSON reply or a transport
+    error, is logged with the provider's status and message and returns
+    False: those details are for the Space logs, never for the visitor.
     """
+    import logging
+
     import requests
 
-    payload = {
-        "name": name,
-        "email": email,
-        "_replyto": email,
-        "category": category,
-        "message": message,
-        "_subject": f"Strideo contact - {category}",
-        "_captcha": "false",
-        "_template": "table",
-    }
-    resp = requests.post(
-        _CONTACT_ENDPOINT,
-        json=payload,
-        headers={
-            "Accept": "application/json",
-            "Referer": _CONTACT_REFERER,
-            "Origin": _CONTACT_REFERER,
-        },
-        timeout=15,
-    )
+    log = logging.getLogger("strideo.contact")
+    body = f"Name: {name}\nEmail: {email}\nTopic: {category}\n\n{message}\n"
+    try:
+        resp = requests.post(
+            _RESEND_URL,
+            json={
+                "from": _CONTACT_FROM,
+                "to": [_CONTACT_TO],
+                "reply_to": email,
+                "subject": f"Strideo contact - {category}",
+                "text": body,
+            },
+            headers={"Authorization": f"Bearer {_RESEND_API_KEY}"},
+            timeout=15,
+        )
+    except requests.RequestException as exc:
+        log.error("contact send failed: %s", exc)
+        return False
     try:
         data = resp.json()
-    except Exception:
+    except ValueError:
         data = {}
-    ok = str(data.get("success", "")).lower() == "true" if data else resp.ok
-    return ok, data.get("message", "")
+    if resp.status_code == 200 and isinstance(data, dict) and data.get("id"):
+        return True
+    detail = data.get("message") if isinstance(data, dict) else None
+    log.error(
+        "contact send refused: HTTP %s, %s",
+        resp.status_code,
+        detail or resp.text[:300],
+    )
+    return False
 
 
 @st.dialog("Get in touch")
@@ -503,22 +514,15 @@ def _contact_dialog() -> None:
     ):
         if not (name and email and message):
             st.warning("Please fill in your name, email, and a message.")
-        elif not _CONTACT_ENDPOINT:
+        elif not (_RESEND_API_KEY and _CONTACT_TO):
             st.info("The contact form isn't configured yet - please check back soon.")
         elif _RECAPTCHA_SITE_KEY and not verify_recaptcha(
             recaptcha_token, _RECAPTCHA_SECRET_KEY
         ):
             st.warning("Please complete the reCAPTCHA verification.")
         else:
-            try:
-                ok, msg = _send_contact(name, email, category, message)
-            except Exception as exc:  # noqa: BLE001 - surface any transport error
-                ok, msg = False, str(exc)
-            if ok:
+            if _send_contact(name, email, category, message):
                 st.success("Thanks - your message is on its way!")
-            elif msg:
-                # e.g. FormSubmit's "confirm your email" notice on first use.
-                st.info(msg)
             else:
                 st.error(
                     "Sorry, the message couldn't be sent right now. "

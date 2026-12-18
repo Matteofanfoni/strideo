@@ -780,7 +780,7 @@ def extract_all_metrics(
     prune_spurious: bool = False,
     velocity_ms: Optional[float] = None,
     leg_length_m: Optional[float] = None,
-    cadence_band_frac: float = 0.25,
+    cadence_band_frac: float = 0.30,
     interpolate_missing: bool = False,
     gate_landmark_bounds: bool = False,
     resolution_width: Optional[float] = None,

@@ -10,7 +10,7 @@ set -euo pipefail
 mkdir -p .streamlit
 : > .streamlit/secrets.toml
 
-for key in contact_endpoint contact_referer recaptcha_site_key recaptcha_secret_key; do
+for key in resend_api_key contact_to recaptcha_site_key recaptcha_secret_key; do
     val="${!key:-}"
     if [ -n "$val" ]; then
         esc=$(printf '%s' "$val" | sed 's/\\/\\\\/g; s/"/\\"/g')
