@@ -18,7 +18,9 @@ model.
 
 **[Live demo → strideo.org](https://strideo.org)** · hosted on [Hugging Face Spaces](https://huggingface.co/spaces/fanfonim/strideo)
 
-![Strideo home page](docs/assets/screenshots/screenshot_home.png)
+![Walkthrough of the live app: a side-on 800 m clip is uploaded with the runner's height, StrideoNet's metrics appear, then the engine's per-contact timing, the comparison of both estimators and the elite reference bands](docs/assets/strideo_walkthrough.gif)
+
+*One 800 m clip, start to finish on the live app (waiting for upload and analysis sped up). [Watch it as video](docs/assets/strideo_walkthrough.mp4).*
 
 ## At a glance
 

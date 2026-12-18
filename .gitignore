@@ -21,6 +21,8 @@ data/
 *.mov
 *.avi
 *.pkl
+# The one exception: the README's walkthrough video (via LFS, see above).
+!docs/assets/strideo_walkthrough.mp4
 
 # Models / weights — strideo_final.onnx (~1.1 MB) is the one exception,
 # committed via LFS below; the raw .pt checkpoint and MediaPipe .task files
