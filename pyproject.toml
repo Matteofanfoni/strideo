@@ -1,6 +1,7 @@
 [tool.pytest.ini_options]
 markers = [
     "integration: requires FFmpeg, test video, or MediaPipe models",
+    "local_data: reads the gitignored data/ folder (pre_validation and S1 results); skipped where it is absent, such as a cloud thread",
 ]
 
 [tool.black]

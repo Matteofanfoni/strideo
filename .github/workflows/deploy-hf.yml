@@ -1,0 +1,86 @@
+# Deploy this repository to the Hugging Face Space, after the owner approves.
+#
+# Every push to main starts this workflow, and its job waits in the
+# "huggingface" environment until the repository owner (that environment's
+# required reviewer) clicks Approve. Only then is the Space token, kept in that
+# environment's secrets, released to the job. Nothing reaches the live Space
+# without that click.
+#
+# Source of truth: the private development repository's
+# scripts/public/deploy-hf.yml, copied here by its public sync. Edit it there.
+
+name: Deploy to Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: hf-space-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: huggingface
+      url: https://fanfonim-strideo.hf.space
+    steps:
+      - name: Check out the full history with large files
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+
+      - name: Push to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "HF_TOKEN is not set in the huggingface environment's secrets." >&2
+            exit 1
+          fi
+          # Fast-forward only: if the Space's history has diverged, this fails
+          # instead of overwriting it.
+          git push "https://fanfonim:${HF_TOKEN}@huggingface.co/spaces/fanfonim/strideo" HEAD:main
+
+      - name: Wait until the Space runs this commit
+        run: |
+          # RUNNING_BUILDING is not done (the old container still serves), and
+          # the runtime JSON has a second "stage" key, so read only the first.
+          want="$(git rev-parse HEAD)"
+          for i in $(seq 1 100); do
+            r=$(curl -s https://huggingface.co/api/spaces/fanfonim/strideo/runtime)
+            s=$(echo "$r" | grep -o '"stage":"[A-Z_]*"' | head -1)
+            h=$(echo "$r" | grep -o '"sha":"[0-9a-f]*"' | head -1)
+            echo "$(date -u +%T) $s $h"
+            case "$s" in
+              *BUILD_ERROR*|*RUNTIME_ERROR*|*CONFIG_ERROR*)
+                echo "The Space failed: read its build logs on Hugging Face." >&2
+                exit 1 ;;
+            esac
+            if [ "$s" = '"stage":"RUNNING"' ] && echo "$h" | grep -q "$want"; then
+              break
+            fi
+            if [ "$i" -eq 100 ]; then
+              echo "Timed out waiting for the Space to run $want." >&2
+              exit 1
+            fi
+            sleep 20
+          done
+          # RUNNING means the container started; the app is serving only when
+          # Streamlit's health check answers ok.
+          for i in $(seq 1 30); do
+            if [ "$(curl -s https://fanfonim-strideo.hf.space/_stcore/health)" = "ok" ]; then
+              echo "Live: $want is running and healthy."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The Space runs $want but its health check never answered ok." >&2
+          exit 1
