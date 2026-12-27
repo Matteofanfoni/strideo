@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% import "parts.html" as parts with context %}
+{% set script = "results.js" %}
+{% set not_recorded = true %}
+{% block title %}Your results | Strideo{% endblock %}
+{% block description %}Your running form numbers, after you analyse a clip.{% endblock %}
+
+{% block content %}
+{# results.js puts the visitor's own results here, from results_content.html.
+   Until a clip has been analysed, this is the page. #}
+<div id="results">
+  <div class="wrap hero">
+    <h1>Your results</h1>
+    <div class="stack">
+      <p class="lead">Nothing here yet. Analyse a clip and your numbers will show up on this page.</p>
+      <div class="row">
+        <a class="btn" href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+        <button type="button" class="btn line" id="open-file" hidden>Open saved results</button>
+        <input type="file" id="saved-file" accept=".json,application/json" hidden />
+      </div>
+      <p class="small" id="open-note" hidden>A results file is read by our server and not kept.</p>
+      <p class="problem" id="open-problem" role="alert"></p>
+    </div>
+  </div>
+  <canvas class="empty-lane" id="empty-lane" aria-hidden="true"></canvas>
+  <section class="wrap promise">
+    <h2>What you will get</h2>
+    <div class="rules">
+      <div><h3>Cadence</h3><p>How many steps you take in a minute.</p></div>
+      <div><h3>Ground contact</h3><p>How long each foot stays on the track.</p></div>
+      <div><h3>Stride length</h3><p>How far you travel in two steps.</p></div>
+      <div><h3>Vertical oscillation</h3><p>How much your body rises and falls.</p></div>
+    </div>
+  </section>
+</div>
+{% call parts.closing("No clip yet?") %}
+<a class="btn" href="{{ url_for('pages.film') }}">Learn to film one</a>
+<a class="btn line" href="{{ url_for('pages.test') }}">See how it was tested</a>
+{% endcall %}
+{% endblock %}

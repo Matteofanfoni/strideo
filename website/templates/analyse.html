@@ -1,0 +1,111 @@
+{% extends "layout.html" %}
+{% import "parts.html" as parts with context %}
+{% set script = "analyse.js" %}
+{% block title %}Analyse a clip | Strideo{% endblock %}
+{% block description %}Add a phone video of your run at threshold, 1500 m or 800 m pace and get your running form numbers.{% endblock %}
+
+{% macro event_choice(name, label) %}
+<label>{{ label }}
+  <select class="field" name="{{ name }}">
+    <option value="">Choose</option>
+    {% for event in clips.EVENTS %}
+    <option>{{ event }}</option>
+    {% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% block content %}
+<div class="wrap hero">
+  <h1>Pick your lane</h1>
+  <div class="stack">
+    <p class="lead">Each lane is a pace. Fill one, or all three to see how your form changes as you speed up.</p>
+    <p>MP4 or MOV, 2 to 5 seconds, up to {{ clips.MAX_MEGABYTES }} MB. All clips must be of the same runner.</p>
+  </div>
+</div>
+
+<div class="wrap agree" id="agree">
+  <label class="tick">
+    <input type="checkbox" id="agreed" autocomplete="off" />
+    {% set policy %}<a href="{{ url_for('pages.privacy_policy') }}" target="_blank">Privacy Policy</a>{% endset %}
+    <span>{{ (clips.CONSENT | e).format(policy=policy) }}</span>
+  </label>
+  <p class="problem" id="agree-problem" role="alert"></p>
+</div>
+
+<div class="lanes" data-clarity-mask="true">
+  {% for lane in clips.LANES %}
+  <div class="lane" data-lane="{{ lane.key }}" data-name="{{ lane.name }}">
+    <div class="wrap">
+      <h2>{{ lane.name }}<span class="aim"></span></h2>
+      <div class="clip">
+        <canvas aria-hidden="true"></canvas>
+        <div>
+          <p class="said" aria-live="polite">No clip yet</p>
+          <label class="shoes" hidden>Shoes in this clip
+            <select class="field">
+              <option value="">Choose</option>
+              {% for shoe in clips.SHOES %}
+              <option>{{ shoe.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <ul class="notes"></ul>
+        </div>
+      </div>
+      <input type="file" accept="video/*,{{ clips.FILE_TYPES | join(',') }}" hidden />
+      <button type="button" class="btn">Upload clip</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<form class="wrap about-runner" id="runner" autocomplete="off" data-clarity-mask="true">
+  <h2>About the runner</h2>
+  <div class="fields">
+    <label>Height in cm (needed)
+      <input class="field" name="height_cm" type="number" inputmode="numeric" min="{{ clips.HEIGHT_CM[0] }}" max="{{ clips.HEIGHT_CM[1] }}" step="any" placeholder="For example 178" aria-describedby="why-height" />
+    </label>
+    <label>Sex (optional)
+      <select class="field" name="sex">
+        <option value="">Choose</option>
+        {% for sex in sexes %}
+        <option>{{ sex }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {{ event_choice("primary_event", "Main event (optional)") }}
+    <label>Personal best (optional)<input class="field" name="primary_pb" maxlength="20" placeholder="For example 2:05.3" /></label>
+  </div>
+  <p class="small" id="why-height">Strideo works out distances from the height, so a wrong height changes stride length, speed and vertical oscillation.</p>
+  <details>
+    <summary>More about the runner (optional)</summary>
+    <div class="fields">
+      <label>Name<input class="field" name="name" maxlength="80" /></label>
+      <label>Age<input class="field" name="age" type="number" inputmode="numeric" min="10" max="100" /></label>
+      {{ event_choice("secondary_event", "Second event") }}
+      <label>Personal best in it<input class="field" name="secondary_pb" maxlength="20" placeholder="For example 4:21.0" /></label>
+    </div>
+  </details>
+  <p class="small" id="aims" aria-live="polite"></p>
+  <div class="row">
+    <button class="btn" id="go" type="submit">Analyse 1 clip</button>
+    <p id="missing" aria-live="polite"></p>
+  </div>
+  <p class="small">Your video is deleted from our server within an hour of your last activity, and from our GPU provider within 7 days.</p>
+</form>
+
+{% call parts.closing("No clip yet?") %}
+<a class="btn" href="{{ url_for('pages.film') }}">Learn to film one</a>
+<a class="btn line" href="{{ url_for('pages.test') }}">See how it was tested</a>
+{% endcall %}
+
+{# Covers the page while the analysis runs. #}
+<dialog class="wait" id="wait" aria-labelledby="stage">
+  <div class="wrap">
+    <h2 id="stage">Preparing your video</h2>
+    <p class="lead"><span id="percent">0%</span> done. Keep this page open.</p>
+  </div>
+  <canvas id="wait-runner" aria-hidden="true"></canvas>
+</dialog>
+{% endblock %}

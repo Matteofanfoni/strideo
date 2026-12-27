@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Page not found | Strideo{% endblock %}
+{% block content %}
+<div class="wrap hero">
+  <h1>Wrong lane</h1>
+  <div class="stack">
+    <p class="lead">There is no page at this address.</p>
+    <a class="btn" href="{{ url_for('pages.home') }}">Go to the home page</a>
+  </div>
+</div>
+{% endblock %}

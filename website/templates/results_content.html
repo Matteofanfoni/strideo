@@ -1,0 +1,288 @@
+{# One visitor's results, which results.js puts on the Results page. What each
+   clip shows is worked out in results.py. Parts marked data-live are renewed
+   when the second method finishes; the rest stays as it is. #}
+{% import "parts.html" as parts with context %}
+
+{% macro number(item) %}
+<div class="number">
+  <h3>{{ item.name }}</h3>
+  <p class="value"><b>{{ item.text }}</b> {{ item.unit }}</p>
+  {% if item.band %}
+  <div class="band" aria-hidden="true"><i style="left: {{ item.band.left }}%; width: {{ item.band.width }}%"></i><u style="left: {{ item.band.mark }}%"></u></div>
+  <p class="small">Elite range {{ item.band.text }} {{ item.unit }}. You are {{ item.band.verdict | replace("in range", "in it") | replace("below range", "below it") | replace("above range", "above it") }}.</p>
+  {% endif %}
+  <p>{{ item.meaning }}</p>
+</div>
+{% endmacro %}
+
+{% macro facts(rows) %}
+<dl class="facts">
+  {% for name, value in rows %}
+  <div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>
+  {% endfor %}
+</dl>
+{% endmacro %}
+
+{% macro player(run) %}
+<div class="player" data-player>
+  <div class="screen">
+    <video muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+    <canvas tabindex="0" role="img" aria-label="Your run. The space bar plays or pauses, and the left and right arrows move one frame."></canvas>
+    <p class="message" role="status">Loading your run</p>
+  </div>
+  <div class="wrap">
+    <div class="controls">
+      <p class="now" aria-live="polite"></p>
+      <div class="row">
+        <button type="button" class="btn line previous with-contacts" hidden>Previous step</button>
+        <button type="button" class="btn play">Play</button>
+        <button type="button" class="btn line following with-contacts" hidden>Next step</button>
+        <div class="segments modes" role="group" aria-label="Picture"><button type="button" value="drawing" aria-pressed="true">Drawing</button><button type="button" value="video" aria-pressed="false">Video</button></div>
+        <div class="segments speeds" role="group" aria-label="Speed"><button type="button" value="0.1" aria-pressed="false" aria-label="A tenth of the speed">1/10</button><button type="button" value="0.25" aria-pressed="true" aria-label="A quarter of the speed">1/4</button><button type="button" value="0.5" aria-pressed="false" aria-label="Half the speed">1/2</button><button type="button" value="1" aria-pressed="false" aria-label="Full speed">1</button></div>
+        <div class="segments video-only" role="group" aria-label="Video"><button type="button" class="follow" aria-pressed="true">Follow runner</button><button type="button" class="skeleton" aria-pressed="true">Skeleton</button></div>
+      </div>
+    </div>
+    <div class="timeline">
+      <span>Left</span><div class="track L"><i class="playhead"></i></div>
+      <span>Right</span><div class="track R"></div>
+    </div>
+    <div class="legend small">
+      <p class="with-contacts" hidden>Blue is the left foot, teal is the right. Each block is one foot on the track. Press one to jump to it.</p>
+      <p class="without-contacts">Blue is the left foot, teal is the right. <span data-live="legend-{{ run.key }}">{% if run.second_state == "running" %}Each step will show up here when the second method finishes.{% elif run.second_state == "done" %}No steps were found in this clip.{% elif run.second_state != "unsure" %}Run the second method below to see each step here.{% endif %}</span></p>
+      <p class="clock"></p>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro second_method(run) %}
+<div class="second" data-live="second-{{ run.key }}" data-state="{{ run.second_state }}">
+  <h3>Two methods, same clip</h3>
+  {% if run.second_state == "done" %}
+  <table>
+    <thead><tr><th scope="col">Number</th><th scope="col">StrideoNet</th><th scope="col">Foot timing</th><th scope="col">Gap</th></tr></thead>
+    <tbody>
+      {% for row in run.compared %}
+      <tr><th scope="row">{{ row.name }}</th><td>{{ row.strideonet }}</td><td>{{ row.timing }}</td><td>{{ row.gap }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if run.speeds_disagree %}
+  <p class="problem">{{ words.DISAGREE_NOTE }}</p>
+  {% endif %}
+  <p class="small">{{ words.GAP_NOTE }}{% if run.saved %} The file holds these averages, not each foot contact.{% endif %}</p>
+  {% elif run.second_state == "running" %}
+  <p>Foot timing finds the moment each foot lands and leaves, as a second opinion on StrideoNet's numbers.</p>
+  <p role="status"><b class="stage">{{ run.progress.stage if run.progress else "Running now" }}</b></p>
+  <div class="meter"><i style="width: {{ ((run.progress.share if run.progress else 0) * 100) | round }}%"></i></div>
+  {% elif run.second_state == "unsure" %}
+  <p>{{ words.UNSURE_NOTE }}</p>
+  {% elif run.second_state == "missing" %}
+  <p>Foot timing was not run on this clip. It needs the video, which a saved file does not hold.</p>
+  {% else %}
+  {% if run.second_state == "failed" %}
+  <p>Foot timing did not finish on this clip. You can try it again.</p>
+  {% else %}
+  <p>Foot timing finds the moment each foot lands and leaves. Run it for a second opinion on StrideoNet's numbers, and to see every step.</p>
+  {% endif %}
+  <button type="button" class="btn line" data-second="{{ run.key }}">Run the second method</button>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro contacts(run) %}
+<div data-live="contacts-{{ run.key }}">
+  {% if run.contacts %}
+  <details>
+    <summary>Every foot contact</summary>
+    <p>{{ run.contacts | length }} contacts found, {{ run.refined }} of them timed precisely, {{ run.contacts | selectattr("used") | list | length }} used in the averages. Foot strike over the clip: {{ run.strike | lower }}. This is an automatic estimate that has not been checked by hand.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">No.</th><th scope="col">Foot</th><th scope="col">Lands</th><th scope="col">Leaves</th><th scope="col">Contact</th><th scope="col">Strike</th><th scope="col">In average</th></tr></thead>
+        <tbody>
+          {% for contact in run.contacts %}
+          <tr><th scope="row"><button type="button" data-go="{{ loop.index0 }}" aria-label="Show contact {{ loop.index }}">{{ loop.index }}</button></th><td>{{ contact.foot }}</td><td>{{ contact.landed }}</td><td>{{ contact.left }}</td><td>{{ contact.lasted }}</td><td>{{ contact.strike }}</td><td>{{ "Yes" if contact.used else "No" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p>The averages leave out contacts that were not timed precisely, that touch the edge of the picture, or that last unusually long or short for this clip.</p>
+  </details>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro charts(run) %}
+{% if comparison.charts %}
+<div class="paces">
+  {% for chart in comparison.charts %}
+  <figure>
+    <figcaption><b>{{ chart.title }}</b> {{ chart.unit or "part of a stride" }}</figcaption>
+    <svg viewBox="0 0 {{ words.CHART_WIDTH }} {{ words.CHART_HEIGHT }}" role="img" aria-label="{% for point in chart.points %}{{ point.name }}: {{ point.text }} {{ chart.unit }}. {% endfor %}">
+      <polyline points="{{ chart.line }}" />
+      {% for point in chart.points %}
+      <g class="{{ "this" if point.key == run.key }}">
+        <circle cx="{{ point.x }}" cy="{{ point.y }}" r="7" />
+        <text class="value" x="{{ point.x }}" y="{{ point.label_y }}">{{ point.text }}</text>
+        <text x="{{ point.x }}" y="{{ 170 + 18 * point.row }}">{{ point.name }}</text>
+      </g>
+      {% endfor %}
+    </svg>
+  </figure>
+  {% endfor %}
+</div>
+<p class="small">Further right is faster. The scale of each chart fits your clips, so small changes can look big: read the numbers.</p>
+{% else %}
+<p class="small below-title">We need a speed from at least two clips to draw this.</p>
+{% endif %}
+<div class="scroll">
+  <table class="side-by-side">
+    <thead><tr><th scope="col">Number</th>{% for other in runs %}<th scope="col">{{ other.name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for name, values in comparison.table %}
+      <tr><th scope="row">{{ name }}</th>{% for value in values %}<td>{{ value }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% for name in failed %}
+<p class="wrap problem missed">The {{ name }} clip could not be analysed. Check it against <a href="{{ url_for('pages.film') }}">how to film it</a>, or try another one.</p>
+{% endfor %}
+
+{% if runs | length > 1 %}
+<div class="wrap tabs" role="group" aria-label="Clip">
+  {% for run in runs %}
+  <button type="button" data-tab="{{ run.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ run.name }}</button>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% for run in runs %}
+<div class="run" data-run="{{ run.key }}" {{ "" if loop.first else "hidden" }}>
+  <div class="wrap hero">
+    <h1>Your {{ run.name | lower | replace(" ", "\u00a0") }} run</h1>
+    <div class="stack">
+      <p class="lead">{{ run.summary }}</p>
+      <div class="row">
+        {% if run.result.player_video %}
+        <button type="button" class="btn" data-save="video" data-clip="{{ run.key }}">Save the video</button>
+        {% endif %}
+        <button type="button" class="btn {{ "line" if run.result.player_video }}" data-save="report">Save as PDF</button>
+      </div>
+      <p class="problem" data-problem role="alert"></p>
+    </div>
+  </div>
+
+  {% if run.result.player_video %}
+  {{ player(run) }}
+  {% else %}
+  <p class="wrap missed">{% if run.saved %}These numbers come from your saved file. It does not hold the video.{% else %}We could not build the video for this clip. The numbers below do not depend on it.{% endif %}</p>
+  {% endif %}
+
+  <section class="sec">
+    <div class="wrap">
+      <h2>Your numbers</h2>
+      <p class="numbers-note">{% if run.elite %}The grey zone is an estimate for {{ run.elite_basis }}, built from published studies. It is wide on purpose, and it is not a target. {% endif %}{{ words.FOUR_NOTE }}</p>
+      {% if not run.elite %}
+      <p class="numbers-note">Choose male or female <a href="{{ url_for('pages.analyse') }}#runner">on the Analyse page</a> to see these beside elite runners.</p>
+      {% endif %}
+      <div class="numbers">
+        {% for item in run.main %}
+        {{ number(item) }}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {% if comparison %}
+  <section class="sec">
+    <div class="wrap">
+      <div class="two paces-title">
+        <h2>What changes with speed?</h2>
+        <div class="stack">
+          <p class="lead">Each dot is one clip, by StrideoNet. The dark one is the clip you are looking at.</p>
+          {% if not run.saved and runs | length < all_lanes | length %}
+          <a class="btn" href="{{ url_for('pages.analyse') }}">Add the other pace</a>
+          {% endif %}
+        </div>
+      </div>
+      {{ charts(run) }}
+    </div>
+  </section>
+  <section class="sec">
+    <div class="wrap narrow">{{ second_method(run) }}</div>
+  </section>
+  {% else %}
+  <section class="sec">
+    <div class="wrap two">
+      <div class="stack">
+        <h2>What happens at another pace?</h2>
+        <p class="lead">{% if run.saved %}Analyse clips at two or three paces together{% else %}Add a clip at another pace{% endif %} to see how your contact and stride change with speed.</p>
+        <a class="btn" href="{{ url_for('pages.analyse') }}">{{ "Analyse clips" if run.saved else "Add another pace" }}</a>
+      </div>
+      {{ second_method(run) }}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="sec">
+    <div class="wrap folds">
+      {{ contacts(run) }}
+      <details>
+        <summary>More numbers</summary>
+        <dl class="facts">
+          {% for item in run.more %}
+          <div><dt>{{ item.name }}</dt><dd><b>{{ item.text }}</b> {{ item.unit }}{% if item.band %} (elite range {{ item.band.text }}){% endif %}<br />{{ item.meaning }}</dd></div>
+          {% endfor %}
+        </dl>
+      </details>
+      <details>
+        <summary>How accurate is this?</summary>
+        <p>We timed ground contact by hand in {{ figures.CLIPS }} clips of {{ figures.RUNNERS }} runners at one track, and compared the average of each clip.</p>
+        {{ parts.error_bars(figures.CONTACT_ERRORS) }}
+        <p>{{ figures.TUNED_CAVEAT }} StrideoNet was tested on runners it had not trained on.</p>
+        <p>{{ words.ACCURACY_NOTE }}</p>
+        <p><a href="{{ url_for('pages.test') }}">See the full test</a></p>
+      </details>
+      {% if run.elite %}
+      <details>
+        <summary>Where the elite ranges come from</summary>
+        <p>{{ words.ELITE_NOTE }}</p>
+        <ul>
+          {% for source in words.ELITE_SOURCES %}
+          <li>{{ source.who }}, <a href="{{ source.address }}" target="_blank" rel="noopener">{{ source.title }}</a></li>
+          {% endfor %}
+        </ul>
+        <p>{{ words.ELITE_WIDTH_NOTE }}</p>
+      </details>
+      {% endif %}
+      <details>
+        <summary>About this clip and runner</summary>
+        <div class="two">
+          <div data-live="clip-{{ run.key }}">{{ facts(run.about_clip) }}</div>
+          <div>{{ facts(run.about_runner) }}</div>
+        </div>
+      </details>
+    </div>
+  </section>
+</div>
+{% endfor %}
+
+{% if not runs[0].saved %}
+<section class="sec">
+  <div class="wrap two">
+    <h2>Keep these results</h2>
+    <div class="stack">
+      <p class="lead">We delete your clips and results within an hour of your last activity here. Save them now if you want them later.</p>
+      <div class="row">
+        <button type="button" class="btn" data-save="report">Save as PDF</button>
+        <button type="button" class="btn line" data-save="file">Save the results file</button>
+      </div>
+      <p class="small">The results file opens again on this page. It holds the numbers and what you told us about the runner, not the video.</p>
+      <p class="problem" data-problem role="alert"></p>
+    </div>
+  </div>
+</section>
+{% endif %}

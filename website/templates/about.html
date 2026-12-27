@@ -1,0 +1,69 @@
+{% extends "layout.html" %}
+{% import "parts.html" as parts with context %}
+{% set script = "about.js" %}
+{% block title %}About Strideo{% endblock %}
+{% block description %}Strideo is made by Matteo, an IB student and 800 m and 1500 m runner. Why it exists, and how to get in touch.{% endblock %}
+
+{% block content %}
+<div class="wrap two mid about">
+  <div class="stack">
+    <h1>Made by a runner with a phone</h1>
+    <p class="lead">I'm Matteo, an IB student and a competitive 800 m and 1500 m runner. I've spent years feeling the small details that separate a clean race from a sloppy one.</p>
+    <a class="btn" href="{{ url_for('pages.analyse') }}">Try it on your run</a>
+  </div>
+  {{ parts.runner_photo() }}
+</div>
+
+<section class="sec">
+  <div class="wrap two">
+    <h2>Why this exists</h2>
+    <div class="stack">
+      <p class="lead">Some watches and sensors report these numbers, but their models are closed and the hardware isn't cheap. I wanted an open-source alternative that needs nothing but a phone.</p>
+      <p>This started as curiosity about machine learning and became a research project. It may grow into a tool that helps athletes and coaches.</p>
+      <div class="row">
+        <a class="btn" href="{{ url_for('pages.test') }}">See how it was tested</a>
+        <a class="txt" href="{{ site.REPO_URL }}" target="_blank" rel="noopener">See the code</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap two">
+    <h2>Write to me</h2>
+    <div class="stack">
+      <p class="lead">Questions, bugs, ideas, or a research project: all welcome.</p>
+      <div class="row">
+        {% if form %}
+        <button type="button" class="btn" id="open-form" hidden>Write a message</button>
+        {% endif %}
+        <a class="{{ 'txt' if form else 'btn' }}" href="mailto:{{ site.CONTACT_EMAIL }}">{{ site.CONTACT_EMAIL }}</a>
+      </div>
+      {% if form %}
+      <form class="message" id="message-form" data-clarity-mask="true" hidden>
+        <label>Your name<input class="field" name="name" autocomplete="name" maxlength="{{ form.LONGEST.name }}" required /></label>
+        <label>Your email<input class="field" name="email" type="email" autocomplete="email" maxlength="{{ form.LONGEST.email }}" required /></label>
+        <label>Topic
+          <select class="field" name="topic">
+            {% for topic in form.TOPICS %}
+            <option>{{ topic }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Message<textarea class="field" name="message" rows="6" maxlength="{{ form.LONGEST.message }}" required></textarea></label>
+        <div id="robot" data-key="{{ site_key }}"></div>
+        <button type="submit" class="btn">Send message</button>
+        <p class="problem" id="message-problem" role="alert"></p>
+        <p class="small">Your message goes to my email inbox. Google checks that you are not a robot. <a href="{{ url_for('pages.privacy_policy') }}">Privacy Policy</a></p>
+      </form>
+      <p class="lead" id="message-sent" tabindex="-1" hidden>Your message is on its way. I'll answer by email.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% call parts.closing("Your turn on the track") %}
+<a class="btn" href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+<a class="btn line" href="{{ url_for('pages.film') }}">How to film it</a>
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "layout.html" %}
+{% import "parts.html" as parts with context %}
+{% set script = "home.js" %}
+{% block title %}Strideo: see your stride at race pace{% endblock %}
+{% block description %}Film one run from the side with your phone. Strideo turns it into running form numbers, with no watch and no lab. Free and open source.{% endblock %}
+
+{% block content %}
+{# The scroll story: the drawn runner moves as the visitor scrolls. #}
+<div class="story" id="story">
+  <div class="stage">
+    <canvas id="story-canvas" role="img" aria-label="A drawn runner, made from Matteo's own 800 m clip. Each foot leaves its own coloured line."></canvas>
+    <div class="chapter opening">
+      <div class="wrap hero">
+        <h1>See your stride at race pace</h1>
+        <div class="stack">
+          <p class="lead">Film one run from the side with your phone. Strideo turns it into running form numbers, with no watch and no lab.</p>
+          <div class="row">
+            <a class="btn" href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+            <a class="btn line" href="{{ url_for('pages.film') }}">How to film it</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% for metric in figures.EXAMPLE_RUN %}
+    <div class="chapter metric" id="chapter-{{ loop.index }}">
+      <div class="wrap">
+        <h2>{{ metric.name }}</h2>
+        <p class="big"><b data-value="{{ metric.value }}" data-decimals="{{ metric.decimals }}">{{ metric.text }}</b> <span>{{ metric.unit }}</span></p>
+        <p class="lead">{{ metric.meaning }}</p>
+      </div>
+    </div>
+    {% endfor %}
+    <p class="hint" id="hint">Scroll to run</p>
+  </div>
+</div>
+
+<section class="sec">
+  <div class="wrap two mid">
+    <div class="stack">
+      <h2>That was a real run</h2>
+      <p class="lead">The runner you just moved is drawn from this clip: Matteo at 800 m pace, filmed on a phone. The four numbers are Strideo's result for it. They are an example, not a target.</p>
+      <a class="btn" href="{{ url_for('pages.analyse') }}">Analyse your own run</a>
+    </div>
+    {{ parts.runner_photo() }}
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <h2>Your turn, in three steps</h2>
+    <ol class="steps">
+      <li class="reveal">
+        <svg viewBox="0 0 120 80" aria-hidden="true"><path d="M4 8H116M4 26H116" /><path d="M60 64L22 26M60 64L98 26" stroke-dasharray="5 5" /><rect x="50" y="62" width="20" height="13" rx="3" fill="currentColor" /></svg>
+        <h3>Film from the side</h3>
+        <p>One phone on a tripod, 12.5 m from the lane, in 4K at 60 fps.</p>
+        <a class="btn line" href="{{ url_for('pages.film') }}">How to film it</a>
+      </li>
+      <li class="reveal">
+        <svg viewBox="0 0 120 80" aria-hidden="true"><path d="M4 8H116M4 29H116M4 50H116M4 71H116" /><rect x="42" y="32" width="36" height="15" rx="3" fill="currentColor" /></svg>
+        <h3>Add your clip</h3>
+        <p>Pick the pace you ran, type your height, and drop the video in its lane.</p>
+        <a class="btn line" href="{{ url_for('pages.analyse') }}">Add a clip</a>
+      </li>
+      <li class="reveal">
+        <svg viewBox="0 0 120 80" aria-hidden="true"><path d="M4 40H116M24 30V50M96 30V50" /><path d="M52 22V58" stroke-width="7" /></svg>
+        <h3>Read your numbers</h3>
+        <p>See each one against elite runners, and step through the clip foot by foot.</p>
+        <a class="btn line" href="{{ url_for('pages.results') }}">Go to results</a>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap two">
+    <div class="stack">
+      <h2>We publish how far off it is</h2>
+      <p class="lead">Average error in ground contact time, on {{ figures.CLIPS }} clips of {{ figures.RUNNERS }} runners. A shorter bar is better.</p>
+      <a class="btn line" href="{{ url_for('pages.test') }}">See the full test</a>
+    </div>
+    <div class="stack">
+      {{ parts.error_bars(figures.CONTACT_ERRORS) }}
+      <p class="small">{{ figures.TUNED_CAVEAT }}</p>
+    </div>
+  </div>
+</section>
+
+{% call parts.closing("Got a run on your phone?") %}
+<a class="btn" href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+<a class="btn line" href="{{ url_for('pages.film') }}">Learn to film one</a>
+{% endcall %}
+{% endblock %}

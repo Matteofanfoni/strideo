@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}{{ title }} | Strideo{% endblock %}
+{% block description %}{{ title }}: the full document for strideo.org.{% endblock %}
+
+{% block content %}
+<div class="wrap hero">
+  <h1>{{ title }}</h1>
+  {% if name == "privacy_policy" %}
+  <div class="stack">
+    <p class="lead">In short: your video is deleted from our server within an hour of your last activity, and the copy our GPU provider receives within 7 days. It is not archived or reused.</p>
+  </div>
+  {% endif %}
+</div>
+<section class="sec">
+  <div class="wrap"><article class="document">{{ document }}</article></div>
+</section>
+{% call parts.closing("Ready to run?") %}
+<a class="btn" href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+{% endcall %}
+{% endblock %}

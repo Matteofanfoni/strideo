@@ -1,0 +1,83 @@
+{# The frame around every page: head, top bar, footer.
+   A page with its own drawing sets `script` to its own file. #}
+{% import "parts.html" as parts %}
+<!doctype html>
+<html lang="en" class="still"{% if clarity_id %} data-clarity="{{ clarity_id }}"{% if not_recorded %} data-not-recorded{% endif %}{% endif %}{% if campaign %} data-campaign="{{ campaign }}"{% endif %}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Strideo{% endblock %}</title>
+    <meta name="description" content="{% block description %}{% endblock %}" />
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.png') }}" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ url_for('static', filename='fonts/archivo-latin.woff2') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <script>
+      // "still" shows every page without movement. It stays on for visitors
+      // who ask their device for less motion, or have scripts turned off.
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        document.documentElement.classList.remove("still");
+    </script>
+    <noscript><style>#menu, .stage canvas { display: none !important; } #nav { display: flex !important; flex-wrap: wrap; }</style></noscript>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap bar">
+        <a class="logo" href="{{ url_for('pages.home') }}" aria-label="Strideo home"><canvas id="logo-runner" aria-hidden="true"></canvas>Strideo</a>
+        <nav id="nav" aria-label="Pages">
+          {% for link in site.MENU %}
+          {% set address = url_for("pages." ~ link.page) %}
+          <a href="{{ address }}"{% if request.path == address %} aria-current="page"{% endif %}>{{ link.label }}</a>
+          {% endfor %}
+        </nav>
+        <a class="btn" href="{{ url_for('pages.analyse') }}"{% if request.path == url_for('pages.analyse') %} aria-current="page"{% endif %}>Analyse a clip</a>
+        <button type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+      </div>
+    </header>
+
+    <main>{% block content %}{% endblock %}</main>
+
+    <footer>
+      <div class="wrap">
+        <div class="stack footer-name">
+          <a class="logo" href="{{ url_for('pages.home') }}" aria-label="Strideo home">{{ parts.logo_mark() }}Strideo</a>
+          <p>Running form from one phone video. Free and open source.</p>
+        </div>
+        <div>
+          <a href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+          <a href="{{ url_for('pages.film') }}">How to film</a>
+          <a href="{{ url_for('pages.results') }}">Results</a>
+        </div>
+        <div>
+          <a href="{{ url_for('pages.test') }}">How it was tested</a>
+          <a href="{{ site.PAPER_URL }}" target="_blank" rel="noopener">Paper (preprint, not peer-reviewed)</a>
+          <a href="{{ site.REPO_URL }}" target="_blank" rel="noopener">Source code</a>
+        </div>
+        <div>
+          <a href="{{ url_for('pages.privacy_policy') }}">Privacy</a>
+          <a href="{{ url_for('pages.terms_of_service') }}">Terms</a>
+          <a href="{{ url_for('pages.cookie_policy') }}">Cookies</a>
+          {% if clarity_id %}
+          <button type="button" id="preferences">Analytics preferences</button>
+          {% endif %}
+        </div>
+      </div>
+    </footer>
+
+    {% if clarity_id %}
+    {# analytics.js shows this until the visitor has answered. #}
+    <section class="consent" id="consent" aria-label="Analytics choice" hidden>
+      <div class="wrap">
+        <p>Strideo can record how these pages are used (clicks and scrolling, never your video) to find where people get stuck. <a href="{{ url_for('pages.cookie_policy') }}">Cookie Policy</a></p>
+        <div class="row">
+          <button type="button" class="btn refuse">No thanks</button>
+          <button type="button" class="btn allow">Allow</button>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <script src="{{ url_for('static', filename='js/vendor/gsap.min.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/vendor/ScrollTrigger.min.js') }}" defer></script>
+    <script type="module" src="{{ url_for('static', filename='js/' ~ (script or 'site.js')) }}"></script>
+  </body>
+</html>

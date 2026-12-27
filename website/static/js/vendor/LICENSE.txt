@@ -1,0 +1,3 @@
+gsap.min.js and ScrollTrigger.min.js are GSAP, copyright GreenSock.
+They are not under this repository's licence. Their own terms, which allow
+free use on a site like this one, are at https://gsap.com/standard-license

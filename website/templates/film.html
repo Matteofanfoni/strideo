@@ -1,0 +1,96 @@
+{% extends "layout.html" %}
+{% import "parts.html" as parts with context %}
+{% set script = "film.js" %}
+{% block title %}How to film your run | Strideo{% endblock %}
+{% block description %}Where to put the phone, which camera settings to use, and a checklist to tick off at the track.{% endblock %}
+
+{# These rules restate the protocol the test clips were filmed by. #}
+{% set checklist = [
+  "4K at 60 fps",
+  "Main 1× lens, phone turned sideways",
+  "Video stabilisation off",
+  "HDR off, grid on",
+  "Tripod fixed at hip height",
+  "Plain, matt background at least 5 m wide",
+  "Tight clothing",
+  "Empty lanes on both sides",
+] %}
+
+{% block content %}
+<div class="wrap hero">
+  <h1>Film it once, film it right</h1>
+  <div class="stack">
+    <p class="lead">One phone, one tripod, one steady run past the camera. Get four things right and the rest is easy.</p>
+    <a class="btn" href="#checklist">Go to the checklist</a>
+  </div>
+</div>
+
+<div class="plan" role="img" aria-label="Seen from above: the phone stands 12.5 metres from the runner's lane and sees about 15 metres of track">
+  <canvas id="plan"></canvas>
+  <span class="tag track">About 15 m of clear running</span>
+  <span class="tag distance">12.5 m to the lane</span>
+  <span class="tag phone">Phone at hip height</span>
+</div>
+
+<section class="sec">
+  <div class="wrap">
+    <h2>Four rules</h2>
+    <div class="rules">
+      <div class="reveal"><b>12.5 m</b><h3>Stand to the side</h3><p>Put the phone square to the lane, not behind the runner or at an angle.</p></div>
+      <div class="reveal"><b>4K 60</b><h3>Set the camera</h3><p>4K at 60 fps on the main 1× lens. At 30 fps the feet move too far between frames.</p></div>
+      <div class="reveal"><b>95–100&nbsp;cm</b><h3>Fix the tripod</h3><p>About hip height, and do not follow the runner. Keep the whole body in the picture.</p></div>
+      <div class="reveal"><b>1 pace</b><h3>Run it steady</h3><p>One pace per clip. Reach it before you enter the picture and hold it until you leave.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="checklist">
+  <div class="wrap two">
+    <div class="stack">
+      <h2>Tick these off at the track</h2>
+      <p class="lead" id="ticked" aria-live="polite">0 of {{ checklist | length }} done</p>
+      <a class="btn" href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+    </div>
+    <ul class="ticks">
+      {% for item in checklist %}
+      <li><label><input type="checkbox" />{{ item }}</label></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap two lists">
+    <div>
+      <h2>Works well</h2>
+      <ul>
+        <li>Even daylight, with the sun not behind the runner</li>
+        <li>Feet in the picture for the whole run</li>
+        <li>A plain, matt wall behind the lane</li>
+        <li>Your exact height, typed in when you add the clip</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Goes wrong</h2>
+      <ul>
+        <li>Filming from behind, head-on or at an angle</li>
+        <li>30 fps, or a slow-motion mode that changes speed</li>
+        <li>The ultra-wide lens</li>
+        <li>Another runner crossing the picture</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap two">
+    <h2>Why the background matters</h2>
+    <p class="lead">On a busy background the tracking can lock on to a fence or a sign instead of a leg. A plain wall gives it only you to follow.</p>
+  </div>
+</section>
+
+{% call parts.closing("Filmed it?") %}
+<a class="btn" href="{{ url_for('pages.analyse') }}">Analyse a clip</a>
+<a class="btn line" href="{{ url_for('pages.test') }}">See how it was tested</a>
+{% endcall %}
+{% endblock %}

@@ -63,7 +63,11 @@ pydantic>=2.0.0                 # metadata models
 requests>=2.31.0                # contact form POST + reCAPTCHA siteverify call
 
 # Web UI + reporting
-streamlit==1.54.0                # PINNED: st.components.v2 (reCAPTCHA widget)
+flask==3.1.3                    # website/, the new site
+gunicorn==27.0.1                # its web server (docker-entrypoint.sh)
+streamlit==1.54.0                # The Streamlit site
+                                 # (docker-entrypoint.sh). website/ also uses
+                                 # two of its modules. PINNED: st.components.v2 (reCAPTCHA widget)
                                  # has had breaking signature changes across
                                  # 2025->2026 releases; pin to the version this
                                  # was built and tested against, same rationale

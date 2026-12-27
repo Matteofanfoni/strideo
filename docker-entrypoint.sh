@@ -46,6 +46,16 @@ if [ -n "$NVIDIA_LIB_DIRS" ]; then
     export LD_LIBRARY_PATH="${NVIDIA_LIB_DIRS}:${LD_LIBRARY_PATH:-}"
 fi
 
+# Which site to serve: website/ (Flask) when the Space variable STRIDEO_SITE is
+# "website", otherwise the Streamlit app. Switching, and going back, therefore
+# need no new build, only that variable and a restart.
+if [ "${STRIDEO_SITE:-}" = "website" ]; then
+    # One process with threads, because visits live in its memory. No access
+    # log, so no visitor's IP address is written anywhere.
+    exec gunicorn website.wsgi:app --bind "0.0.0.0:${PORT:-7860}" \
+        --workers 1 --threads 32 --timeout 120 --worker-tmp-dir /dev/shm
+fi
+
 # Microsoft Clarity analytics: only when the Space variable is set. Written into
 # Streamlit's own index.html, since a snippet anywhere else lands in an
 # iframe Clarity cannot record. A failure logs and the app still starts.
