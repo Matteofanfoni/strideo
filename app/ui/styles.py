@@ -1260,6 +1260,8 @@ _FOOTER_LEGAL_ITEMS = [
 ]
 
 _GITHUB_URL = "https://github.com/Matteofanfoni/strideo"
+_AUTHOR_NAME = "Matteo Fanfoni"
+_PAPER_URL = f"{_GITHUB_URL}/blob/main/docs/research/strideo_methodology_paper.md"
 
 
 def scroll_to_top() -> None:
@@ -1293,8 +1295,8 @@ def scroll_to_top() -> None:
 
 def render_footer() -> None:
     """Render the shared footer: a full-bleed navy bar with the brand lockup on
-    the left and GitHub / strideo.org / the three legal-doc pages on the right,
-    the two halves centred on one line. The three legal pages use
+    the left and the author / GitHub / the research paper / strideo.org / the
+    three legal-doc pages on the right, the two halves centred on one line. The three legal pages use
     ``st.page_link`` (not raw ``<a href>``) for the same session-preserving
     reason the navbar does (see ``render_navbar``); the GitHub link does too
     since ``st.page_link`` accepts external URLs directly.
@@ -1311,7 +1313,12 @@ def render_footer() -> None:
             unsafe_allow_html=True,
         )
     with right:
+        st.markdown(
+            f'<span class="footer-meta-line">Built by {_AUTHOR_NAME}</span>',
+            unsafe_allow_html=True,
+        )
         right.page_link(_GITHUB_URL, label="GitHub / Strideo")
+        right.page_link(_PAPER_URL, label="Paper (preprint, not peer-reviewed)")
         st.markdown(
             '<span class="footer-meta-line">strideo.org · research ' "preview</span>",
             unsafe_allow_html=True,

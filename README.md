@@ -16,6 +16,8 @@ collected and hand-annotated, a rules-based contact detector, and a deployed
 web app. This repository holds the app and the inference path for the trained
 model.
 
+Built by **Matteo Fanfoni** · [GitHub profile](https://github.com/Matteofanfoni)
+
 **[Live demo → strideo.org](https://strideo.org)** · hosted on [Hugging Face Spaces](https://huggingface.co/spaces/fanfonim/strideo)
 
 **Research paper:** [Measuring against a coarser instrument](docs/research/strideo_methodology_paper.md)
