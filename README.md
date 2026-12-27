@@ -24,7 +24,7 @@ Built by **Matteo Fanfoni** · [GitHub profile](https://github.com/Matteofanfoni
 ([PDF](docs/research/strideo_methodology_paper.pdf)), on what hand annotation of
 60 fps video can and cannot certify. A preprint, not peer-reviewed.
 
-![Walkthrough of the live app: a side-on 800 m clip is uploaded with the runner's height, StrideoNet's metrics appear, then the engine's per-contact timing, the comparison of both estimators and the elite reference bands](docs/assets/strideo_walkthrough.gif)
+![Walkthrough of the live app: a side-on 800 m clip is uploaded with the runner's height, StrideoNet's metrics appear, then the player steps through each foot contact on the video, followed by the comparison of both estimators and the elite reference bands](docs/assets/strideo_walkthrough.gif)
 
 *One 800 m clip, start to finish on the live app (waiting for upload and analysis sped up). [Watch it as video](docs/assets/strideo_walkthrough.mp4).*
 

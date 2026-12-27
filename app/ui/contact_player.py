@@ -42,6 +42,7 @@ _HTML = """
         ground contacts. Space plays or pauses, the left and right arrows step
         one frame."></canvas>
       <div class="msg" role="status">Loading the video</div>
+      <div class="wait" role="status" hidden>Loading</div>
     </div>
     <div class="time">
       <div class="lanes">

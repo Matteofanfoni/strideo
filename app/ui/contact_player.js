@@ -24,8 +24,8 @@ function create(root) {
   const col = (name) => colours.getPropertyValue(name).trim();
   const LEFT = col('--accent'), RIGHT = col('--brand'), NAVY = col('--navy');
 
-  let data = null, url = null, blobUrl = null;
-  let start = 0, end = 1, cur = 0, want = null;
+  let data = null, url = null;
+  let start = 0, end = 1, cur = 0, want = null, slow = 0;
   let ready = false, dragging = false, gone = false, follow = true, skeleton = true;
   let centre = [], centreY = 0.5;
 
@@ -115,6 +115,7 @@ function create(root) {
     if (gone) return;
     gone = true;
     document.removeEventListener('click', onRow);
+    clearTimeout(slow);
     console.error('Contact player:', error);
     playPlain(root);
   }
@@ -205,7 +206,12 @@ function create(root) {
     if (!busy) go();
   }
   // The middle of the frame, so rounding cannot land on its neighbour.
-  function go() { video.currentTime = (want + 0.5) / data.fps; }
+  function go() {
+    video.currentTime = (want + 0.5) / data.fps;
+    // Only a jump to a part that has not arrived yet takes long enough to say.
+    clearTimeout(slow);
+    slow = setTimeout(() => { $('.wait').hidden = false; }, 400);
+  }
   function onSeeked() {
     if (want === null) return;
     const last = video.duration * data.fps - 1;
@@ -213,6 +219,9 @@ function create(root) {
     if (at !== want && want <= last) { go(); return; }
     const f = want;
     want = null;
+    clearTimeout(slow);
+    $('.wait').hidden = true;
+    say('');
     paint(f / data.fps);
   }
   const toggle = () => {
@@ -332,34 +341,28 @@ function create(root) {
   const observer = new ResizeObserver(size);
   observer.observe(stage);
 
-  async function load() {
-    const wanted = url;
+  // Streamed, not fetched whole first: on a slow connection the clip would
+  // take many seconds to arrive, and the first frame needs little of it. The
+  // browser goes on to buffer the rest while the visitor looks.
+  function load() {
     ready = false;
+    want = null;
     say('Loading the video');
-    let src = wanted;
-    try {
-      const reply = await fetch(wanted);
-      if (!reply.ok) throw new Error(reply.status);
-      const blob = await reply.blob();
-      if (gone || wanted !== url) return;
-      // Held in memory, so every seek is instant and needs no network.
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
-      src = blobUrl = URL.createObjectURL(new Blob([blob], { type: 'video/mp4' }));
-    } catch (e) { /* let the video element try the address itself */ }
-    if (gone || wanted !== url) return;
     video.addEventListener('loadedmetadata', async () => {
       // An iPhone decodes nothing until the first play, so start and stop.
       try { await video.play(); } catch (e) { /* the Play button still works */ }
       video.pause();
       if (gone) return;
       ready = true;
-      say('');
+      // The message goes with the first frame drawn (onSeeked), or after a
+      // while regardless, so it can never cover a player that works.
+      setTimeout(() => { if (!gone && want === null) say(''); }, 5000);
       size();
       rate(0.25);
       const first = data.contacts.find((c) => c.used);
       seek(first ? landing(first) : Math.round((start + end) / 2));
     }, { once: true });
-    video.src = src;
+    video.src = url;
     video.load();
   }
 
@@ -401,7 +404,6 @@ function create(root) {
       observer.disconnect();
       video.pause();
       video.removeAttribute('src');
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
     },
   };
 }
@@ -410,7 +412,7 @@ function create(root) {
    browser's own controls. */
 function playPlain(root, url) {
   const video = root.querySelector('video');
-  for (const part of ['canvas', '.msg', '.time', '.bar']) root.querySelector(part).hidden = true;
+  for (const part of ['canvas', '.msg', '.wait', '.time', '.bar']) root.querySelector(part).hidden = true;
   root.querySelector('.stage').classList.remove('follow');
   video.classList.add('plain');
   video.controls = true;
