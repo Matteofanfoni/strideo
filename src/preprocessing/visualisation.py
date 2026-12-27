@@ -4,7 +4,7 @@ Single source of truth for the skeleton, ground-contact markers, and outlined
 text drawn on top of pipeline frames. Consumed by both:
 
 * ``scripts/run_prevalidation_single.py`` — QA annotated-video rendering.
-* ``app/`` — the interactive frame scrubber and optional ffmpeg-encoded video.
+* ``app/``: the annotated video (``app/ui/scrubber.py``).
 
 All functions operate on a single BGR image (the OpenCV convention) and one
 frame's worth of landmarks/visibilities, so they work identically for a single

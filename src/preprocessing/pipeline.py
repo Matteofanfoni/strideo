@@ -185,7 +185,7 @@ class ClipAnalysis:
     selected_visibilities: np.ndarray
     frame_width: int
     # Source→pose frame stride: pose frame ``t`` is source frame ``t*skip_rate``
-    # of ``cfr_path``. Lets overlay viewers (the app scrubber) align frames to
+    # of ``cfr_path``. Lets overlay viewers (the app's videos) align frames to
     # landmarks without re-deriving it. 1 when the CFR is already at target fps.
     skip_rate: int = 1
     # First source frame read: pose frame ``t`` is source frame

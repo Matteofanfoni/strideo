@@ -1,0 +1,145 @@
+/* Contact player (contact_player.py). Mounted in a shadow root: the page's CSS
+   variables reach it, its selectors do not. Sizes follow the player's own
+   width (container queries), not the window's. */
+.cp{
+  container-type: inline-size;
+  scroll-margin: 90px 0 12px; /* the page's fixed header */
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+  --left: var(--accent);
+  --right: var(--brand-text);
+}
+.cp *{ box-sizing: border-box; }
+.cp [hidden]{ display: none !important; }
+.frame{
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+/* Capped by the window's height so the controls stay on screen with it; the
+   player crops the picture to whatever shape this leaves. */
+.stage{
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 60vh;
+  background: var(--navy);
+  overflow: hidden;
+}
+.stage video{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage video.plain{ object-fit: contain; }
+.stage canvas{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.msg{
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  background: var(--navy);
+  color: var(--navy-foreground);
+}
+button{
+  font: 500 15px/1 'Inter', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid #DCE3EA;
+  border-radius: var(--radius-md);
+  min-height: 44px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+button:hover{ border-color: var(--brand); }
+button:focus-visible, canvas:focus-visible{ outline: 3px solid var(--accent); outline-offset: 2px; }
+canvas:focus-visible{ outline-offset: -3px; }
+button[aria-pressed="true"]{
+  background: var(--accent-tint);
+  border-color: var(--brand);
+  color: var(--brand-text);
+  font-weight: 600;
+}
+button.play{
+  background: var(--brand-text);
+  border-color: var(--brand-text);
+  color: #fff;
+  font-weight: 600;
+  min-width: 92px;
+}
+.time{ padding: 16px 16px 4px; }
+.lanes{ position: relative; margin-left: 52px; touch-action: none; cursor: ew-resize; }
+.lane{
+  position: relative;
+  height: 46px;
+  margin-bottom: 6px;
+  background: var(--card-2);
+  border-radius: var(--radius-sm);
+}
+.lane > span{ position: absolute; right: calc(100% + 8px); top: 13px; font-size: 14px; color: var(--text-muted); }
+.lane .c{
+  position: absolute;
+  top: 0;
+  height: 46px;
+  min-height: 0;
+  min-width: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.c i{
+  position: absolute;
+  inset: 8px 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  font: 600 14px/1 'Inter', system-ui, sans-serif;
+  color: #fff;
+  background: var(--k);
+}
+.c.L{ --k: var(--left); }
+.c.R{ --k: var(--right); }
+.c.no i{ background: none; border: 2px dashed var(--k); color: var(--text); }
+.c.on i{ inset: 3px 0; outline: 3px solid var(--text); }
+.head{
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  pointer-events: none;
+}
+.head::before{
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.now{
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 8px 52px;
+  font-size: 14px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.now span:last-child{ white-space: nowrap; }
+.bar{ display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 10px 16px 14px; }
+.set{ display: flex; gap: 6px; }
+@container (max-width: 640px){
+  /* A phone is narrow, so following the runner uses a squarer picture. */
+  .stage.follow{ aspect-ratio: 1; }
+  .time{ padding: 14px 12px 4px; }
+  .lanes, .now{ margin-left: 44px; }
+  .lane > span{ font-size: 13px; }
+  .bar{ padding: 10px 12px 12px; gap: 10px; }
+  .bar .set{ width: 100%; }
+  .bar .set button{ flex: 1; padding: 0 6px; }
+}

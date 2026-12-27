@@ -2,7 +2,7 @@
 
 Each browser session keeps its uploads (and the prepared clips derived from
 them) in ``<tempdir>/strideo_sessions/<session_id>/``, because the Results
-page's video scrubber reads them back during the visit. The privacy policy
+page's in-depth analysis reads them back during the visit. The privacy policy
 promises they are deleted within an hour of the visitor's last activity.
 
 Until 2026-10-18 the only sweep ran once, at container start
@@ -16,11 +16,11 @@ opened a page, which on a quiet Space could be days. So the
 first page run in a process also starts a background sweeper, and the idle
 limit plus the sweep interval add up to exactly the hour the policy states.
 
-The folder is not the only copy: the Results page's scrubber caches decoded
-frames and the annotated video in process memory, and those caches outlive
-the folder unless something clears them. A cache registers with
-``register_on_removed`` and is cleared by the same sweep that deletes a
-folder, so the footage in memory keeps the same hour.
+The folder need not be the only copy: anything that caches footage in process
+memory outlives it unless something clears that cache. Such a cache registers
+with ``register_on_removed`` and is cleared by the same sweep that deletes a
+folder, so footage in memory keeps the same hour. None does today: the video
+encoder (``ui/scrubber.py``), which cached decoded frames, now streams them.
 """
 
 from __future__ import annotations
@@ -54,8 +54,8 @@ _on_removed: List[Callable[[], None]] = []
 def register_on_removed(callback: Callable[[], None]) -> None:
     """Run ``callback`` whenever a sweep deletes a session folder.
 
-    For in-memory copies of a visitor's footage (the scrubber's caches),
-    which must go when the folder does. Registering the same callback twice
+    For in-memory copies of a visitor's footage, which must go when the
+    folder does. Registering the same callback twice
     (a module re-import) keeps one.
     """
     if callback not in _on_removed:

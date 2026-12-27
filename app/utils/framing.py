@@ -11,6 +11,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from typing import List, Optional
 
 from src.preprocessing.capture_checks import (
+    CAMERA_MOVEMENT,
     camera_shifts_px,
     framing_differences,
     runner_height_px,
@@ -47,3 +48,9 @@ def checks_to_record(
     """``checks`` plus the framing check's own, for ``record_capture_checks``."""
     found = job.result() if job.done() and not job.cancelled() else None
     return checks + ([UNMEASURED] if found is None else found)
+
+
+def camera_still(found: List[str]) -> bool:
+    """True when ``checks_to_record``'s list says the camera was checked and
+    did not move. A check that failed or had not finished is not a yes."""
+    return UNMEASURED not in found and CAMERA_MOVEMENT not in found

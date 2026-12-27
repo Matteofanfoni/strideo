@@ -19,7 +19,7 @@ from ui.styles import (  # noqa: E402
     render_footer,
     scroll_to_top,
 )
-from ui.scrubber import encode_strideonet_video  # noqa: E402
+from ui.scrubber import encode_player_video  # noqa: E402
 from src.utils.pace_predictor import (  # noqa: E402
     format_clock,
     format_pace_per_km,
@@ -1023,28 +1023,22 @@ if analyze_clicked and num_uploaded > 0:
             except Exception as e:  # noqa: BLE001 - surface any pipeline failure
                 metrics_error = str(e)
 
-            # Made eager per user feedback 2026-08-27): the annotated
-            # video ships already-built alongside the rest of this clip's
-            # results, not behind an on-demand button on the Results page.
-            # A failure here must not fail the whole clip - it's a bonus
-            # visual, not a metric.
-            annotated_video_fast = None
+            # The clip as the Results page's player shows it. Built here, not on
+            # demand, so Results opens ready to play. A failure must not fail
+            # the whole clip - it's a bonus visual, not a metric.
+            player_video = None
             if fast_result is not None:
-                # run_fast_path stops at 90%; the encode owns the last tenth,
-                # which matches its measured share of the wall-clock (~3 s of
-                # ~30 s, against 13.5 s for each of the two pose passes).
-                _fast_progress("Building annotated video…", 0.90)
+                # run_fast_path stops at 90%; the encode owns the last tenth.
+                _fast_progress("Building your video…", 0.90)
                 try:
-                    annotated_video_fast = encode_strideonet_video(
+                    player_video = encode_player_video(
                         fast_result["overlay"],
-                        fast_result["metrics"],
-                        fast_result.get("preprocessing"),
                         progress=lambda f: _fast_progress(
-                            "Building annotated video…", 0.90 + 0.10 * f
+                            "Building your video…", 0.90 + 0.10 * f
                         ),
                     )
                 except Exception:  # noqa: BLE001 - video is a bonus, not core
-                    annotated_video_fast = None
+                    player_video = None
 
             progress.progress(100, text="Complete! (100%)")
 
@@ -1076,6 +1070,10 @@ if analyze_clicked and num_uploaded > 0:
             res_h = source_meta.get("height")
             clip_fps = source_meta.get("fps")
 
+            framing_found = framing.checks_to_record(
+                vid["capture_checks"], vid["framing_job"]
+            )
+
             result_entry = {
                 "video_name": video_name,
                 "video_path": video_path,
@@ -1092,12 +1090,13 @@ if analyze_clicked and num_uploaded > 0:
                 "metrics_fast": metrics_dict,
                 "metrics_error": metrics_error,
                 "preprocessing_fast": preprocessing,
-                # StrideoNet's own annotated video (skeleton + metrics HUD,
-                # no contacts), already-encoded MP4 bytes - built eagerly
-                # above, always available, unlike the full-analysis fields
-                # below which are opt-in via the Deterministic Kinematics
-                # Engine. None if encoding failed.
-                "annotated_video_fast": annotated_video_fast,
+                # The analysed frames with nothing drawn on them, as MP4 bytes:
+                # what the contact player plays, and what "Save video" draws
+                # the skeleton and metrics onto. None if encoding failed.
+                "player_video": player_video,
+                # Measured, and not moving: only then can a contact's mark
+                # stay on the ground once the foot has left it.
+                "camera_still": framing.camera_still(framing_found),
                 # The fast path's BlazePose extraction, reused by the
                 # in-depth analysis instead of running BlazePose again
                 # Session-only: not exported, so None after a
@@ -1123,9 +1122,7 @@ if analyze_clicked and num_uploaded > 0:
             # that fails is exactly what the frame-rate record needs to see.
             # Off by default.
             record_source_rate(video_path)
-            record_capture_checks(
-                framing.checks_to_record(vid["capture_checks"], vid["framing_job"])
-            )
+            record_capture_checks(framing_found)
             if metrics_dict is not None:
                 record_completed_analysis(st.session_state.get(USAGE_SESSION_KEY))
 

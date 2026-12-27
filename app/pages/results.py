@@ -2,8 +2,10 @@
 import streamlit as st
 import sys
 import json
+import logging
 import math
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 app_dir = Path(__file__).parent.parent
@@ -12,6 +14,11 @@ for _p in (str(project_root), str(app_dir)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from ui.contact_player import (  # noqa: E402
+    build_payload,
+    render_contact_player,
+)
+from ui.scrubber import encode_annotated_video  # noqa: E402
 from ui.styles import (  # noqa: E402
     inject_shared_styles,
     inject_page_css,
@@ -336,6 +343,9 @@ inject_page_css("""
 }
 .compare-table tr:last-child td{ border-bottom: none; }
 .compare-table tr:hover td{ background: var(--hover-fill); }
+/* A contact's row takes the player to it; .on is the one now on screen. */
+.compare-table tr[data-contact]{ cursor: pointer; }
+.compare-table tr[data-contact].on td{ background: var(--accent-tint); }
 .compare-table .pace-col{ color: var(--text); font-weight: 600; }
 
 /* ── Contact Tracker subsection heading: a lighter mono eyebrow
@@ -742,11 +752,16 @@ inject_page_css("""
 
 render_navbar("Results")
 
-if st.session_state.pop("scroll_results_top", False):
-    scroll_to_top()
-    # Analytics funnel step 3: the one-shot flag is set only when an analysis
-    # has just finished and Upload switched here, never on a revisit.
-    clarity_event("results_shown")
+# A slot of its own, there on every run: these elements exist only on the first
+# one, and without it their going shifts everything below up a place, which
+# makes Streamlit rebuild the contact player mid-watch when the engine lands.
+with st.container():
+    if st.session_state.pop("scroll_results_top", False):
+        scroll_to_top()
+        # Analytics funnel step 3: the one-shot flag is set only when an
+        # analysis has just finished and Upload switched here, never on a
+        # revisit.
+        clarity_event("results_shown")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -885,15 +900,15 @@ for r in results:
     r["strike_pattern"] = r.get("strike_pattern_full")
     r["analysis"] = r.get("analysis_full")
     r["has_full_analysis"] = r.get("metrics_full") is not None
-    # Why there is no annotated video, which the placeholder below has to
+    # Why there is no video, which the placeholder below has to
     # say correctly. `upload.py`'s result_entry always writes the key, None if
     # encoding failed, so a missing KEY (not a falsy value) means this entry
-    # came back through "Load saved results": `annotated_video_fast` is in
+    # came back through "Load saved results": `player_video` is in
     # `_EXPORT_EXCLUDE_KEYS`, the video having its own separate download.
     # "Couldn't be built" is a real failure; "not in this file"
     # is the normal shape of a re-imported session, and telling the user the
     # first when it is the second misdiagnoses their own file to them.
-    r["video_omitted_by_export"] = "annotated_video_fast" not in r
+    r["video_omitted_by_export"] = "player_video" not in r
 
 # Filter to results that have metrics
 results_with_metrics = [r for r in results if r.get("metrics") is not None]
@@ -1366,7 +1381,7 @@ def _pace_compare_pills_html(r, m):
     )
 
 
-def _render_contact_tracker(analysis, clip_strike_pattern):
+def _render_contact_tracker(analysis, clip_strike_pattern, linked=False):
     """Per-footstrike IC/TO timing + strike pattern, as a table.
 
     Same underlying per-contact data (``analysis.contacts``' contact_frame/
@@ -1378,6 +1393,9 @@ def _render_contact_tracker(analysis, clip_strike_pattern):
     the engine's cadence (since ``v1.33``) and GCT (since ``v1.34``) average
     over. Without it the table listed every contact under a headline that
     averaged only some of them, with nothing saying which.
+
+    ``linked`` marks each row for the contact player at the top of the page
+    (``ui/contact_player.py``): a click on it takes the video to that contact.
     """
     from src.utils.contact_filter import deployable_filter, presence_window
 
@@ -1433,6 +1451,13 @@ def _render_contact_tracker(analysis, clip_strike_pattern):
         )
         return
 
+    if linked:
+        st.markdown(
+            '<p class="section-sub">Click a contact to see it in the video '
+            "at the top of the page.</p>",
+            unsafe_allow_html=True,
+        )
+
     leg_names = {"L": "Left", "R": "Right"}
     rows = []
     for i, c in enumerate(contacts, start=1):
@@ -1443,11 +1468,13 @@ def _render_contact_tracker(analysis, clip_strike_pattern):
         gct_txt = f"{fmt(c.gct_ms, 0)} ms" if c.gct_ms is not None else "N/A"
         leg_txt = leg_names.get(c.leg, c.leg)
         contact_strike = (c.strike_pattern or "-").capitalize()
+        link = f' data-contact="{i - 1}"' if linked else ""
         rows.append(
             # data-label feeds the mobile stacked-card layout (see the
             # .compare-table media query), which shows one field per line
             # with its own label instead of a table row too wide to read.
-            f'<tr><td data-label="#">{i}</td>'
+            f"<tr{link}>"
+            f'<td data-label="#">{i}</td>'
             f'<td data-label="Leg">{leg_txt}</td>'
             f'<td data-label="Contact (IC)">{ic_txt}</td>'
             f'<td data-label="Toe-off (TO)">{to_txt}</td>'
@@ -1673,42 +1700,66 @@ if results_with_metrics:
             unsafe_allow_html=True,
         )
 
-        vinfo_col, vid_col = st.columns([1.05, 1], gap="large")
+        # The contact player is the page's main picture, so it takes the full
+        # width with the strip under it. It needs the clip's video and the fast
+        # path's landmarks, which only a live session has. If it cannot be
+        # built the plain video, or the reason there is none, sits beside the
+        # strip instead.
+        _has_player = False
+        if r.get("player_video") and r.get("extraction_fast") is not None:
+            _full = r.get("analysis")
+            try:
+                _payload = build_payload(
+                    r["extraction_fast"],
+                    None if _full is None else _full.contacts,
+                    pending=engine_pending(r),
+                    camera_still=bool(r.get("camera_still")),
+                )
+            except Exception:  # noqa: BLE001 - the plain video still shows
+                logging.getLogger(__name__).exception("contact player payload")
+            else:
+                _has_player = True
+                render_contact_player(
+                    r["player_video"], _payload, key=f"{run_idx}_{r['video_name']}"
+                )
+        if _has_player:
+            vinfo_col, vid_col = st.container(), None
+        else:
+            vinfo_col, vid_col = st.columns([1.05, 1], gap="large")
 
         with vinfo_col:
             _render_header_strip(r, m, pre)
 
-        with vid_col:
-            # StrideoNet's own annotated video (skeleton + metrics
-            # HUD, no contacts - those are an engine concept), shipped already-
-            # built alongside the rest of the fast-path result (encoded
-            # eagerly in upload.py, not on demand here). Its download
-            # button lives in the "Save this session" panel at the bottom
-            # of the page, alongside Save results/Save PDF, rather than
-            # here - one export panel instead of buttons scattered across
-            # the page (user feedback).
-            video_bytes = r.get("annotated_video_fast")
-            if video_bytes:
-                with st.container():
-                    st.markdown(
-                        '<span class="res-vidframe-mark"></span>',
-                        unsafe_allow_html=True,
+        if vid_col is not None:
+            with vid_col:
+                # The clip with nothing drawn on it, when the player could not
+                # be built. Its download, with the skeleton and metrics drawn
+                # in, is in the "Save this session" panel at the bottom of the
+                # page, alongside Save results/Save PDF, rather than here - one
+                # export panel instead of buttons scattered across the page
+                # (user feedback).
+                video_bytes = r.get("player_video")
+                if video_bytes:
+                    with st.container():
+                        st.markdown(
+                            '<span class="res-vidframe-mark"></span>',
+                            unsafe_allow_html=True,
+                        )
+                        st.video(video_bytes)
+                elif r.get("video_omitted_by_export"):
+                    # A saved results file never carries the video, so this
+                    # is the expected state after "Load saved results", not a
+                    # failure. Name the export that does carry it, since the two
+                    # are separate on purpose - and say "in the
+                    # original session", because this page's own "Save video"
+                    # button is disabled here for exactly the same reason.
+                    st.info(
+                        "This saved results file doesn't include the annotated "
+                        "video. It's a separate download, saved with "
+                        '"Save video" in the original session.'
                     )
-                    st.video(video_bytes)
-            elif r.get("video_omitted_by_export"):
-                # A saved results file never carries the video, so this
-                # is the expected state after "Load saved results", not a
-                # failure. Name the export that does carry it, since the two
-                # are separate on purpose - and say "in the
-                # original session", because this page's own "Save video"
-                # button is disabled here for exactly the same reason.
-                st.info(
-                    "This saved results file doesn't include the annotated "
-                    "video. It's a separate download, saved with "
-                    '"Save video" in the original session.'
-                )
-            else:
-                st.info("The annotated video couldn't be built for this clip.")
+                else:
+                    st.info("The video couldn't be built for this clip.")
 
     has_full = r.get("has_full_analysis", False)
 
@@ -1973,7 +2024,9 @@ if results_with_metrics:
                     "(16.7 ms at 60 fps).</p>",
                     unsafe_allow_html=True,
                 )
-                _render_contact_tracker(analysis, r.get("strike_pattern"))
+                _render_contact_tracker(
+                    analysis, r.get("strike_pattern"), linked=_has_player
+                )
                 if m_fast is not None:
                     _render_metric_comparison_charts(m_fast, m, r["video_name"])
             elif engine_pending(r):
@@ -2879,7 +2932,10 @@ def _generate_pdf(results_data):
 #: next alias added at line 500 would otherwise reintroduce the same bug.
 _EXPORT_EXCLUDE_KEYS = {
     "analysis_full",
-    "annotated_video_fast",
+    # The clip's video, and whether its camera held still, which only matters
+    # beside it.
+    "player_video",
+    "camera_still",
     # The fast path's BlazePoseExtraction (numpy arrays, a dataclass),
     # kept only so the in-depth run can skip a second BlazePose pass.
     "extraction_fast",
@@ -2903,9 +2959,8 @@ def _build_export_payload(results_data):
     is already a plain str/float/bool/dict/None (see ``upload.py``'s
     ``result_entry`` and ``results.py``'s "Run Full Analysis" block) -
     ``ClipAnalysis`` (``analysis_full``) isn't JSON-serializable, and the
-    annotated-video bytes (``annotated_video_fast``) already have their own
-    per-clip download button, so re-exporting them here would only
-    bloat the file.
+    video (``player_video``) already has its own per-clip download button, so
+    re-exporting it here would only bloat the file.
     """
     clean_results = [
         {k: v for k, v in r.items() if k not in _EXPORT_EXCLUDE_KEYS}
@@ -2941,14 +2996,24 @@ if results_with_metrics:
         )
         _, sc1, sc2, sc3, _ = st.columns([0.9, 1, 1, 1, 0.9])
         with sc1:
-            _video_bytes = r.get("annotated_video_fast")
-            if _video_bytes:
+            # Made on the click, not with every analysis: it takes a few
+            # seconds, and most visitors never save it. The button shows a
+            # spinner meanwhile. "ignore" because a rerun would clear the
+            # finished file before the browser had fetched it.
+            if r.get("player_video") and r.get("extraction_fast") is not None:
                 st.download_button(
                     label="Save video",
-                    data=_video_bytes,
+                    data=partial(
+                        encode_annotated_video,
+                        r["player_video"],
+                        r["extraction_fast"],
+                        r["metrics_fast"],
+                        r.get("preprocessing_fast"),
+                    ),
                     file_name=f"vid_{run_idx}_strideonet_annotated.mp4",
                     mime="video/mp4",
                     key=f"vid_{run_idx}_dlvid_bottom",
+                    on_click="ignore",
                     use_container_width=True,
                 )
             else:

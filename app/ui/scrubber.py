@@ -1,17 +1,16 @@
-"""StrideoNet annotated-video encoding for the Results page.
+"""The two videos made from an analysed clip, for the Results page.
 
-Bakes per-frame overlays (skeleton, contact markers, GCT labels) in Python
-onto a display-resized copy of the capped CFR clip, using the SAME helpers as
-the QA video (``src/preprocessing/visualisation.py``), then pipes raw frames
-to ffmpeg for H.264 encoding. Pure/widget-free (``encode_strideonet_video``,
-) - called eagerly from ``upload.py``'s analyze loop, not on demand from
-a page.
+* the **player video**, encoded with every upload: the analysed frames with
+  nothing drawn on them. ``ui/contact_player.py`` draws the overlay over it in
+  the browser, and the page plays it as it is if the player cannot run;
+* the **annotated video**, made only when someone clicks "Save video": the
+  skeleton and StrideoNet's metrics baked in, with the SAME helpers as the QA
+  video (``src/preprocessing/visualisation.py``). It is drawn onto the player
+  video, not the upload: that is already in memory and four times smaller, and
+  the upload's own file is deleted once the visitor has been idle.
 
-The interactive frame-by-frame ground-contact scrubber this module used to
-also provide (``render_gc_scrubber``) was removed (2026-08-27, user:
-"I don't see the value of it as it is") - the same per-contact IC/TO data it
-overlaid on the clip image is now shown as a table instead (
-``app/pages/results.py::_render_contact_tracker``).
+Frame ``t`` of either file is pose frame ``t``. Frames are streamed, never
+held, and nothing here outlives the call. Pure and widget-free.
 """
 
 from __future__ import annotations
@@ -22,11 +21,10 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Callable, List, Optional, Tuple
+from typing import Any, Callable, Iterator, List, Optional
 
 import cv2
 import numpy as np
-import streamlit as st
 
 # Project root on sys.path so ``src.`` resolves when imported from a page.
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -41,191 +39,116 @@ from src.preprocessing.visualisation import (  # noqa: E402
 )
 
 VIDEO_MAX_H = 720
+#: Short side of the player video. The player zooms in on the runner, showing
+#: about 40% of the frame's height, so 720 would be visibly soft there, and 1440
+#: costs noticeably more upload time.
+PLAYER_SHORT_SIDE = 1080
 
 
-@st.cache_data(show_spinner="Loading frames…", max_entries=3)
-def _load_frames(
+def iter_frames(
     cfr_path: str,
     skip_rate: int,
-    max_h: int,
-    cache_token: str,
     start_frame: int = 0,
     n_frames: Optional[int] = None,
-    _progress: Optional[Callable[[float], None]] = None,
-) -> List[np.ndarray]:
-    """Decode the clip once into display-resized BGR frames (cached by path).
+) -> Iterator[np.ndarray]:
+    """Yield the clip's analysed frames, full size, in order.
 
-    ``cache_token`` (mtime+size) invalidates the cache if the same path is
-    reused for different content within a session. Frame ``t`` of the returned
-    list aligns with pose frame ``t`` because we start at the pipeline's
-    ``start_frame`` and keep every ``skip_rate``-th source frame, matching its
-    sampling. ``n_frames`` stops the decode once the pose frames are covered,
-    since the clip may be an uncut upload far longer than the analysed window.
-
-    ``_progress`` (0-1 per decoded frame) exists because this decode, not the
-    encode loop after it, is the bulk of the annotated-video step: measured
-    6.5 s of 8.0 s on a 289-frame 4K clip, which is exactly the stretch the
-    caller's progress bar used to sit still through. Underscore-prefixed so
-    ``st.cache_data`` keeps it out of the cache key.
+    The ``t``-th frame yielded aligns with pose frame ``t`` because we start at
+    the pipeline's ``start_frame`` and keep every ``skip_rate``-th source
+    frame, matching its sampling. ``n_frames`` stops the decode once the pose
+    frames are covered, since the clip may be an uncut upload far longer than
+    the analysed window.
     """
     cap = cv2.VideoCapture(cfr_path)
-    frames: List[np.ndarray] = []
-    if not cap.isOpened():
-        return frames
-    expected = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) - start_frame
-    expected = (expected + skip_rate - 1) // skip_rate if expected > 0 else 0
-    if n_frames is not None:
-        expected = min(expected, n_frames)
-    if start_frame > 0:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
-    idx = 0
-    while n_frames is None or len(frames) < n_frames:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        if idx % skip_rate == 0:
-            h, w = frame.shape[:2]
-            if h > max_h:
-                ratio = max_h / float(h)
-                frame = cv2.resize(
-                    frame,
-                    (max(1, round(w * ratio)), max_h),
-                    interpolation=cv2.INTER_AREA,
-                )
-            frames.append(frame)
-            if _progress is not None and expected:
-                _progress(min(1.0, len(frames) / expected))
-        idx += 1
-    cap.release()
-    return frames
-
-
-@st.cache_data(show_spinner=False, max_entries=4)
-def _encode_annotated_video(
-    cfr_path: str,
-    skip_rate: int,
-    fps: float,
-    show_skel: bool,
-    show_marks: bool,
-    show_labels: bool,
-    cache_token: str,
-    _analysis,
-    hud_lines: Optional[Tuple[str, ...]] = None,
-    hud_font_scale: float = 1.0,
-    start_frame: int = 0,
-    _progress: Optional[Callable[[float], None]] = None,
-) -> bytes:
-    """Bake overlays into an H.264 MP4 and return its bytes (cached per config).
-
-    Overlays are drawn per frame in Python, then raw BGR is piped to ffmpeg
-    libx264 (NOT ``cv2.VideoWriter('avc1')``, which is absent in
-    ``opencv-python-headless`` on headless Linux). ``yuv420p`` + ``faststart``
-    make it stream in the browser. ``_analysis`` is underscore-prefixed so
-    Streamlit does not try to hash it - the cache key is the clip + toggles.
-    ``hud_lines``, when given, burns a StrideoNet-style metrics HUD box into
-    every frame - a tuple, not a list, so it stays hashable for the
-    cache key. ``hud_font_scale`` shrinks the whole HUD box (text + line
-    height) so a longer ``hud_lines`` doesn't grow to cover the frame.
-    ``_progress``, if given, is called with a 0-1 fraction per drawn frame so
-    the caller's progress bar keeps moving through the encode; it is
-    underscore-prefixed so ``st.cache_data`` leaves it out of the cache key
-    (a cache hit skips the loop, and therefore the callback, entirely).
-    ``start_frame`` is the pipeline's first source frame (the overlay's).
-    """
-    # Decode is ~70% of this function's wall-clock, the draw+pipe loop the
-    # rest, so the caller's fraction is split in that proportion rather than
-    # handing the whole span to the loop and stalling through the decode.
-    decode_weight = 0.7
-    frames = _load_frames(
-        cfr_path,
-        skip_rate,
-        VIDEO_MAX_H,
-        cache_token,
-        start_frame=start_frame,
-        n_frames=int(len(_analysis.selected_landmarks)),
-        _progress=(
-            None
-            if _progress is None
-            else (lambda f: _progress(decode_weight * f))  # noqa: E731
-        ),
-    )
-    total = min(len(frames), int(len(_analysis.selected_landmarks)))
-    if total == 0:
-        raise RuntimeError("No frames available to encode.")
-
-    # libx264 + yuv420p needs even dimensions; crop the odd edge if any.
-    h0, w0 = frames[0].shape[:2]
-    width, height = w0 - (w0 % 2), h0 - (h0 % 2)
-
-    out_path = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False).name
-    cmd = [
-        "ffmpeg",
-        "-y",
-        "-f",
-        "rawvideo",
-        "-pix_fmt",
-        "bgr24",
-        "-s",
-        f"{width}x{height}",
-        "-r",
-        f"{fps:.4f}",
-        "-i",
-        "-",
-        "-an",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-        out_path,
-    ]
-    proc = subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-    )
     try:
-        assert proc.stdin is not None
-        for t in range(total):
-            frame = frames[t][:height, :width].copy()
-            _draw_overlays(frame, _analysis, t, show_skel, show_marks, show_labels)
-            if hud_lines:
-                draw_metrics_hud(frame, list(hud_lines), font_scale=hud_font_scale)
-            proc.stdin.write(frame.tobytes())
-            if _progress is not None:
-                _progress(decode_weight + (1.0 - decode_weight) * ((t + 1) / total))
-        proc.stdin.close()
-        err = proc.stderr.read() if proc.stderr else b""
-        if proc.wait() != 0:
+        if start_frame > 0:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
+        idx = kept = 0
+        while n_frames is None or kept < n_frames:
+            ok, frame = cap.read()
+            if not ok:
+                return
+            if idx % skip_rate == 0:
+                kept += 1
+                yield frame
+            idx += 1
+    finally:
+        cap.release()
+
+
+def _shrink(frame: np.ndarray, ratio: float) -> np.ndarray:
+    """``frame`` scaled down by ``ratio``, or itself when it is small enough."""
+    if ratio >= 1.0:
+        return frame
+    h, w = frame.shape[:2]
+    size = (max(1, round(w * ratio)), max(1, round(h * ratio)))
+    return cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+
+
+class _H264Writer:
+    """Pipes BGR frames to ffmpeg and returns the finished MP4's bytes.
+
+    libx264 through ffmpeg, NOT ``cv2.VideoWriter('avc1')``, which is absent in
+    ``opencv-python-headless`` on headless Linux. ``yuv420p`` + ``faststart``
+    make the file stream in the browser.
+    """
+
+    def __init__(self, fps: float, options: List[str]) -> None:
+        self._fps = fps
+        self._options = options
+        self._proc: Optional[subprocess.Popen] = None
+        self._size = (0, 0)
+        fd, self._path = tempfile.mkstemp(suffix=".mp4")
+        os.close(fd)
+
+    def _open(self, frame: np.ndarray) -> subprocess.Popen:
+        # libx264 + yuv420p needs even dimensions; crop the odd edge if any.
+        h, w = frame.shape[:2]
+        self._size = (w - w % 2, h - h % 2)
+        cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24"]
+        cmd += ["-s", f"{self._size[0]}x{self._size[1]}", "-r", f"{self._fps:.4f}"]
+        cmd += ["-i", "-", "-an", "-c:v", "libx264", *self._options]
+        cmd += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", self._path]
+        return subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+
+    def write(self, frame: np.ndarray) -> None:
+        if self._proc is None:
+            self._proc = self._open(frame)
+        assert self._proc.stdin is not None
+        w, h = self._size
+        self._proc.stdin.write(frame[:h, :w].tobytes())
+
+    def finish(self) -> bytes:
+        if self._proc is None:
+            raise RuntimeError("No frames available to encode.")
+        _, err = self._proc.communicate()
+        if self._proc.returncode != 0:
             raise RuntimeError(
                 "ffmpeg encode failed: " + err.decode("utf-8", "replace")[-500:]
             )
-        return Path(out_path).read_bytes()
-    finally:
+        return Path(self._path).read_bytes()
+
+    def close(self) -> None:
+        """Stop ffmpeg if it is still running, and delete the temp file."""
+        if self._proc is not None:
+            if self._proc.poll() is None:
+                self._proc.kill()
+                self._proc.wait()
+            for pipe in (self._proc.stdin, self._proc.stderr):
+                if pipe is not None:
+                    try:
+                        pipe.close()
+                    except OSError:
+                        pass
         try:
-            os.unlink(out_path)
+            os.unlink(self._path)
         except OSError:
             pass
-
-
-# Both caches hold a visitor's footage in process memory, keyed by a path in
-# their session folder. They go when the sweep deletes any folder, so footage
-# never outlives the hour the privacy policy promises; an active visitor's
-# entries are rebuilt on their next request.
-from utils.session_files import register_on_removed  # noqa: E402
-
-register_on_removed(_load_frames.clear)
-register_on_removed(_encode_annotated_video.clear)
-
-
-def _cache_token(path: str) -> str:
-    """Cheap content fingerprint (mtime + size) to key the frame cache."""
-    try:
-        stat = os.stat(path)
-        return f"{int(stat.st_mtime)}-{stat.st_size}"
-    except OSError:
-        return path
 
 
 def _draw_overlays(
@@ -259,47 +182,14 @@ def _draw_overlays(
     return lm
 
 
-def encode_strideonet_video(
-    overlay: dict,
-    metrics: dict,
-    preprocessing: Optional[dict] = None,
-    progress: Optional[Callable[[float], None]] = None,
-) -> bytes:
-    """Encode a StrideoNet-only annotated video: BlazePose skeleton +
-    StrideoNet's own metrics HUD, no contact markers (contacts are a
-    Deterministic Kinematics Engine concept, StrideoNet doesn't detect them).
+def _hud_lines(metrics: dict, preprocessing: Optional[dict]) -> List[str]:
+    """The metrics box baked into the annotated video.
 
-    Pure and widget-free by design (made eager per user feedback
-    2026-08-27) - called from ``upload.py``'s analyze loop so the video ships
-    already-generated alongside the rest of a clip's results, rather than
-    behind an on-demand button on the Results page. Raises on failure
-    (missing clip file, ffmpeg error); the caller decides how to surface
-    that, since "no video" shouldn't fail the whole analysis.
-
-    HUD line set matches ``scripts/render_strideonet_hero_overlay.py``'s
-    Home-page hero HUD (user feedback: this video's HUD was missing fields
-    the Home page's own overlay shows) - Velocity/Flight+Duty/VO ratio/Cal/
-    Detect added to the original Cadence/GCT/Stride/Osc set, at a smaller
-    ``hud_font_scale`` so the taller box doesn't grow to cover the frame.
-
-    Args:
-        overlay: the ``overlay`` dict from ``pipeline_runner.run_fast_path``
-            (cfr_path/fps/skip_rate/start_frame/frame_width/
-            selected_landmarks/selected_visibilities).
-        metrics: the fast-path ``metrics`` dict, for the burned-in HUD text.
-        preprocessing: the fast-path ``preprocessing`` dict, for detection
-            rate. Optional - HUD drops that one line if not given (e.g. a
-            re-imported result with no cached preprocessing dict).
-        progress: Optional callback(fraction_0_to_1) fired per encoded frame,
-            so ``upload.py`` can walk its progress bar through this step
-            instead of parking it while the encode runs.
+    The set matches ``scripts/render_strideonet_hero_overlay.py``'s Home-page
+    hero HUD (user feedback: this video's HUD was missing fields the Home
+    page's own overlay shows).
     """
-    cfr_path = overlay["cfr_path"]
-    if not os.path.exists(cfr_path):
-        raise FileNotFoundError(
-            f"Processed clip no longer available for the annotated video: {cfr_path}"
-        )
-    hud_lines = [
+    lines = [
         "StrideoNet result",
         # Same precision as the Results page and PDF: the reference resolves
         # to one frame (16.7 ms), so a tenth of a millisecond is false detail.
@@ -316,25 +206,84 @@ def encode_strideonet_video(
         f"Cal      : conf={metrics['calibration_confidence']:.2f}",
     ]
     if preprocessing is not None and preprocessing.get("detection_rate") is not None:
-        hud_lines.append(f"Detect   : {preprocessing['detection_rate']:.1f} %")
-    _analysis = SimpleNamespace(
-        selected_landmarks=overlay["selected_landmarks"],
-        selected_visibilities=overlay["selected_visibilities"],
-        frame_width=overlay["frame_width"],
+        lines.append(f"Detect   : {preprocessing['detection_rate']:.1f} %")
+    return lines
+
+
+def encode_player_video(
+    overlay: dict, progress: Optional[Callable[[float], None]] = None
+) -> bytes:
+    """Encode the analysed frames, undrawn, at up to 1080p.
+
+    Raises on failure (missing clip file, ffmpeg error); the caller decides how
+    to surface that, since "no video" shouldn't fail the whole analysis.
+
+    Args:
+        overlay: the ``overlay`` dict from ``pipeline_runner.run_fast_path``.
+        progress: called with a 0-1 fraction per frame, so ``upload.py`` can
+            walk its progress bar through this step.
+    """
+    cfr_path = overlay["cfr_path"]
+    if not os.path.exists(cfr_path):
+        raise FileNotFoundError(f"Processed clip no longer available: {cfr_path}")
+    total = len(overlay["selected_landmarks"])
+    # A keyframe every sixth of a second, and no B-frames, so a jump to a
+    # contact decodes only a few frames.
+    options = ["-preset", "veryfast", "-crf", "27", "-g", "10", "-bf", "0"]
+    writer = _H264Writer(float(overlay["fps"]), options)
+    try:
+        frames = iter_frames(
+            cfr_path,
+            int(overlay["skip_rate"]),
+            int(overlay.get("start_frame", 0)),
+            total,
+        )
+        for t, frame in enumerate(frames):
+            writer.write(_shrink(frame, PLAYER_SHORT_SIDE / min(frame.shape[:2])))
+            if progress is not None:
+                progress((t + 1) / total)
+        return writer.finish()
+    finally:
+        writer.close()
+
+
+def encode_annotated_video(
+    player_video: bytes,
+    extraction: Any,
+    metrics: dict,
+    preprocessing: Optional[dict] = None,
+) -> bytes:
+    """Bake the skeleton and StrideoNet's metrics onto the player video.
+
+    No contact markers: contacts are the deterministic kinematics engine's, and
+    StrideoNet does not detect them.
+
+    Args:
+        player_video: what ``encode_player_video`` returned for this clip.
+        extraction: the clip's ``BlazePoseExtraction``.
+        metrics: the fast-path ``metrics`` dict, for the baked-in HUD text.
+        preprocessing: the fast-path ``preprocessing`` dict, for detection
+            rate. Optional: the HUD drops that one line without it.
+    """
+    analysis = SimpleNamespace(
+        selected_landmarks=extraction.selected_landmarks,
+        selected_visibilities=extraction.selected_visibilities,
+        frame_width=extraction.res_w,
     )
-    return _encode_annotated_video(
-        cfr_path,
-        int(overlay["skip_rate"]),
-        float(overlay["fps"]),
-        True,  # show_skel - the pose overlay
-        False,  # show_marks - no contact dots (StrideoNet has none)
-        False,  # show_labels
-        _cache_token(cfr_path),
-        _analysis,
-        tuple(hud_lines),
-        0.72,  # hud_font_scale - ~2x the line count of the original 5-line HUD
-        # Absent from a result saved while long clips were still re-encoded
-        # into a clip of their own, which started at 0.
-        start_frame=int(overlay.get("start_frame", 0)),
-        _progress=progress,
-    )
+    hud = _hud_lines(metrics, preprocessing)
+    writer = _H264Writer(float(extraction.fps), ["-preset", "fast"])
+    fd, source = tempfile.mkstemp(suffix=".mp4")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(player_video)
+        total = len(analysis.selected_landmarks)
+        for t, frame in enumerate(iter_frames(source, 1, 0, total)):
+            frame = _shrink(frame, VIDEO_MAX_H / frame.shape[0])
+            _draw_overlays(frame, analysis, t, True, False, False)
+            # ~2x the line count of the original 5-line HUD, so a smaller font.
+            draw_metrics_hud(frame, hud, font_scale=0.72)
+            writer.write(frame)
+        return writer.finish()
+    finally:
+        writer.close()
+        os.unlink(source)
