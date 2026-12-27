@@ -26,11 +26,20 @@ from src.utils.pace_predictor import (  # noqa: E402
     parse_time_to_seconds,
     predict_paces,
 )
+from src.preprocessing.capture_checks import (  # noqa: E402
+    CAMERA_MOVEMENT,
+    LOW_RESOLUTION,
+    RUNNER_LARGE,
+    RUNNER_SMALL,
+    resolution_differs,
+)
 from pipeline_runner import MAX_PIPELINE_FRAMES  # noqa: E402
 from utils.session_files import session_dir  # noqa: E402
 from utils.clarity import clarity_event  # noqa: E402
+from utils import framing  # noqa: E402
 from utils.usage_count import (  # noqa: E402
     SESSION_KEY as USAGE_SESSION_KEY,
+    record_capture_checks,
     record_completed_analysis,
     record_source_rate,
 )
@@ -608,9 +617,53 @@ SHOE_TYPE_MAP = {
 }
 
 
+#: Seconds between looks at a framing check that is still running.
+FRAMING_POLL_S = 1.0
+
+#: What each framing check tells the visitor. Like the resolution warning,
+#: these say how the clip differs and claim no size of error.
+FRAMING_WARNINGS = {
+    RUNNER_SMALL: (
+        "The runner is smaller in the frame than in the clips Strideo's "
+        "accuracy figures were measured on, so they may not hold for this one. "
+        "Film from 12.5 m away to match."
+    ),
+    RUNNER_LARGE: (
+        "The runner is larger in the frame than in the clips Strideo's "
+        "accuracy figures were measured on, so they may not hold for this one. "
+        "Film from 12.5 m away, without zoom, to match."
+    ),
+    CAMERA_MOVEMENT: (
+        "The camera moves in this clip. Strideo's accuracy figures were "
+        "measured with a fixed tripod, so they may not hold for this one. Use "
+        "a tripod to match."
+    ),
+}
+
+
+def _render_framing_warnings(job) -> None:
+    """Show what the background framing check found. While it runs, only this
+    piece of the page refreshes, so the fields beside it stay usable."""
+
+    @st.fragment(run_every=None if job.done() else FRAMING_POLL_S)
+    def _poll():
+        if not job.done():
+            st.caption("Checking the runner's size and the camera…")
+            return
+        for check in job.result() or []:
+            st.caption(FRAMING_WARNINGS[check])
+
+    _poll()
+
+
 def _validate_clip(path: str):
-    """Inspect a saved clip; return (ok, error_message, warnings)."""
+    """Inspect a saved clip; return (ok, error_message, warnings, checks).
+
+    ``checks`` names the ways the clip differs from the setup the accuracy
+    figures were measured on, for ``record_capture_checks``.
+    """
     warns: list = []
+    checks: list = []
     try:
         import cv2
 
@@ -621,10 +674,11 @@ def _validate_clip(path: str):
         h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         cap.release()
     except Exception:
-        return True, None, warns  # don't block ingest if OpenCV can't read here
+        return True, None, warns, checks  # don't block ingest if OpenCV can't read here
     duration = n_frames / fps if fps > 0 else 0.0
     if duration and duration < 1.0:
-        return False, f"Too short ({duration:.1f}s) - minimum is 1 second.", warns
+        err = f"Too short ({duration:.1f}s) - minimum is 1 second."
+        return False, err, warns, checks
     if n_frames > MAX_PIPELINE_FRAMES:
         warns.append(
             f"{duration:.1f}s ({int(n_frames)} frames) - trimmed to the "
@@ -645,9 +699,18 @@ def _validate_clip(path: str):
             "analysis, but ground contact time stays limited by the original "
             "frame rate. Record at 60 fps for the most accurate result."
         )
+    # A warning, never a refusal, and no size of error: accuracy was measured
+    # at one resolution, so nothing says how it changes at another.
+    if resolution_differs(w, h):
+        checks.append(LOW_RESOLUTION)
+        warns.append(
+            f"{w}x{h} source. Strideo's accuracy figures were measured on 4K "
+            "clips (3840x2160), so they may not hold for this one. Record in "
+            "4K to match."
+        )
     if h > w:
         warns.append("Portrait orientation - landscape is recommended.")
-    return True, None, warns
+    return True, None, warns, checks
 
 
 with st.container():
@@ -732,7 +795,7 @@ with st.container():
                 if size_mb > 500:
                     st.error(f"File too large ({size_mb:.0f} MB). Max 500 MB.")
                     continue
-                ok, err, warns = _validate_clip(str(save_path))
+                ok, err, warns, checks = _validate_clip(str(save_path))
                 if not ok:
                     st.error(err)
                     continue
@@ -777,6 +840,13 @@ with st.container():
                 )
                 for _w in warns:
                     st.caption(_w)
+                framing_key = f"framing::{fid}"
+                if framing_key not in st.session_state:
+                    st.session_state[framing_key] = framing.start_framing_check(
+                        str(save_path)
+                    )
+                framing_job = st.session_state[framing_key]
+                _render_framing_warnings(framing_job)
 
         shoe_key, footwear_category = (
             SHOE_TYPE_MAP[shoe] if shoe is not None else (None, None)
@@ -792,6 +862,8 @@ with st.container():
                 "footwear_category": footwear_category,
                 "shooting_datetime": (shoot_dt or "").strip(),
                 "source_meta": meta,
+                "capture_checks": checks,
+                "framing_job": framing_job,
             }
         )
 
@@ -1051,6 +1123,9 @@ if analyze_clicked and num_uploaded > 0:
             # that fails is exactly what the frame-rate record needs to see.
             # Off by default.
             record_source_rate(video_path)
+            record_capture_checks(
+                framing.checks_to_record(vid["capture_checks"], vid["framing_job"])
+            )
             if metrics_dict is not None:
                 record_completed_analysis(st.session_state.get(USAGE_SESSION_KEY))
 

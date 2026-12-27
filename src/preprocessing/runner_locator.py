@@ -55,6 +55,15 @@ class RunnerWindow:
         return self.start + self.length - 1
 
 
+@dataclass
+class PersonSample:
+    """One sampled frame of a clip and the people YOLOX-m found in it."""
+
+    index: int  #: frame number in the clip
+    frame: np.ndarray  #: BGR, ``DECODE_WIDTH`` wide
+    boxes: np.ndarray  #: (n, 4): left, top, right, bottom, in ``frame`` pixels
+
+
 def keyframe_indices(video_path: str) -> List[int]:
     """Display-order frame indices of the clip's keyframes, from packet
     timestamps (decode order is not display order with B-frames)."""
@@ -243,6 +252,23 @@ def _person_detector():
     return det
 
 
+def sample_persons(video_path: str, every: int = LOCATE_EVERY) -> List[PersonSample]:
+    """Every ``every``-th frame of the clip with its person boxes."""
+    det = _person_detector()
+    samples = []
+    for i, frame in enumerate(decode_every(video_path, every)):
+        boxes = det(frame)
+        if boxes is None or not len(boxes):
+            boxes = np.zeros((0, 4))
+        samples.append(PersonSample(i * every, frame, np.asarray(boxes)))
+    return samples
+
+
+def detected_indices(samples: List[PersonSample]) -> List[int]:
+    """Frame numbers of the samples that show a person."""
+    return [s.index for s in samples if len(s.boxes)]
+
+
 def locate_runner_window(
     video_path: str, n_frames: int, length: int, every: int = LOCATE_EVERY
 ) -> RunnerWindow:
@@ -256,12 +282,7 @@ def locate_runner_window(
     """
     if n_frames <= length:
         return RunnerWindow(0, n_frames, n_frames)
-    det = _person_detector()
-    detected = []
-    for i, frame in enumerate(decode_every(video_path, every)):
-        boxes = det(frame)
-        if boxes is not None and len(boxes):
-            detected.append(i * every)
+    detected = detected_indices(sample_persons(video_path, every))
     if not detected or detected[-1] + every < length:
         return RunnerWindow(0, length, n_frames, detected=detected)
     lo = max(0, detected[0] - every)

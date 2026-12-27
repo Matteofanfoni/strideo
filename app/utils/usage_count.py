@@ -25,6 +25,14 @@ carries no tag, so it cannot be joined to a campaign, and nothing else from
 the video. This *is* something from the video, which the privacy policy's
 description of the count ruled out until the policy named it
 (2026-11-10). It is off unless ``STRIDEO_SOURCE_LOG=1`` on the Space.
+
+**Capture checks, a third record behind a third flag.** Each analysed clip
+can write one empty file per check that found it filmed differently from the
+tested setup, at ``/checks/<YYYY-MM-DD>/<check name>/<random hex>``, or one
+named ``none`` when no check fired. It has its own flag,
+``STRIDEO_CHECK_LOG=1``, because the frame-rate flag is already set on the
+Space and the privacy policy names only the frame rate: this one stays off
+until the policy covers it.
 """
 
 import datetime
@@ -34,13 +42,14 @@ import os
 import re
 import threading
 import uuid
-from typing import Optional
+from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
 VOLUME_NAME = "strideo-usage"
 ENV_FLAG = "STRIDEO_USAGE_COUNT"
 SOURCE_ENV_FLAG = "STRIDEO_SOURCE_LOG"
+CHECK_ENV_FLAG = "STRIDEO_CHECK_LOG"
 SESSION_KEY = "campaign_tag"
 
 #: Nominal rates a source is matched to; anything else is ``other``.
@@ -120,6 +129,23 @@ def record_source_rate(video_path: str) -> None:
     if os.environ.get(SOURCE_ENV_FLAG, "").strip() != "1":
         return
     threading.Thread(target=_probe_and_write, args=(video_path,), daemon=True).start()
+
+
+def check_path(check: str, now: datetime.datetime, uid: str) -> str:
+    """The Volume path for one capture-check record."""
+    return f"/checks/{now:%Y-%m-%d}/{check}/{uid}"
+
+
+def record_capture_checks(checks: List[str]) -> None:
+    """Record the names of the capture checks that fired on one clip
+    (``none`` for an empty list), in the background, when
+    ``STRIDEO_CHECK_LOG=1``."""
+    if os.environ.get(CHECK_ENV_FLAG, "").strip() != "1":
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for check in checks or ["none"]:
+        path = check_path(check, now, uuid.uuid4().hex)
+        threading.Thread(target=_write_event, args=(path,), daemon=True).start()
 
 
 def _probe_and_write(video_path: str) -> None:
