@@ -51,9 +51,13 @@ fi
 # need no new build, only that variable and a restart.
 if [ "${STRIDEO_SITE:-}" = "website" ]; then
     # One process with threads, because visits live in its memory. No access
-    # log, so no visitor's IP address is written anywhere.
+    # log, so no visitor's IP address is written anywhere. Hugging Face's proxy
+    # reuses idle connections. With gunicorn's default of 2 seconds it sometimes
+    # picked one that was just closing, and visitors got its "500" page, so
+    # they stay open longer than proxies usually keep them.
     exec gunicorn website.wsgi:app --bind "0.0.0.0:${PORT:-7860}" \
-        --workers 1 --threads 32 --timeout 120 --worker-tmp-dir /dev/shm
+        --workers 1 --threads 32 --timeout 120 --keep-alive 620 \
+        --worker-tmp-dir /dev/shm
 fi
 
 # Microsoft Clarity analytics: only when the Space variable is set. Written into
