@@ -47,7 +47,23 @@ function readAnswer(status, text) {
   throw new Problem(message, status);
 }
 
-async function send(method, path, data, read = "text") {
+// Reads a file while telling how much of it has arrived.
+async function readFile(answer, onShare) {
+  const size = Number(answer.headers.get("Content-Length"));
+  if (!onShare || !size) return answer.blob();
+  const parts = [];
+  const reader = answer.body.getReader();
+  for (let got = 0; ; onShare(Math.min(got / size, 1))) {
+    const { done, value } = await reader.read();
+    if (done) return new Blob(parts, { type: answer.headers.get("Content-Type") });
+    parts.push(value);
+    got += value.length;
+  }
+}
+
+const readText = (answer) => answer.text();
+
+async function send(method, path, data, read = readText) {
   const headers = {};
   if (code) headers["X-Strideo-Visit"] = code;
   if (data) headers["Content-Type"] = "application/json";
@@ -56,7 +72,7 @@ async function send(method, path, data, read = "text") {
     // A saved results file is sent as it is.
     const body = data instanceof Blob ? data : data && JSON.stringify(data);
     answer = await fetch(path, { method, headers, body });
-    content = await answer[answer.ok ? read : "text"]();
+    content = await (answer.ok ? read : readText)(answer);
   } catch {
     throw new Problem(NO_ANSWER, 0);
   }
@@ -65,7 +81,8 @@ async function send(method, path, data, read = "text") {
 
 export const ask = async (method, path, data) => JSON.parse(await send(method, path, data));
 export const askPage = (path, file) => send(file ? "POST" : "GET", path, file);
-export const askFile = (path, file) => send(file ? "POST" : "GET", path, file, "blob");
+export const askFile = (path, file, onShare) =>
+  send(file ? "POST" : "GET", path, file, (answer) => readFile(answer, onShare));
 
 export async function begin() {
   remember((await ask("POST", "/analyse/visit", { agreed: true })).code);

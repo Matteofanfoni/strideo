@@ -24,11 +24,13 @@
   </div>
 </div>
 
+{% set policy %}<a href="{{ url_for('pages.privacy_policy') }}" target="_blank">Privacy Policy</a>{% endset %}
+{% set consent = (clips.CONSENT | e).format(policy=policy) %}
+
 <div class="wrap agree" id="agree">
   <label class="tick">
     <input type="checkbox" id="agreed" autocomplete="off" />
-    {% set policy %}<a href="{{ url_for('pages.privacy_policy') }}" target="_blank">Privacy Policy</a>{% endset %}
-    <span>{{ (clips.CONSENT | e).format(policy=policy) }}</span>
+    <span>{{ consent }}</span>
   </label>
   <p class="problem" id="agree-problem" role="alert"></p>
 </div>
@@ -99,6 +101,16 @@
 <a class="btn" href="{{ url_for('pages.film') }}">Learn to film one</a>
 <a class="btn line" href="{{ url_for('pages.test') }}">See how it was tested</a>
 {% endcall %}
+
+{# Asks for the same agreement as the box, where a clip is added without it. #}
+<dialog class="ask" id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title">Do you agree?</h2>
+  <p>{{ consent }}</p>
+  <form method="dialog" class="row">
+    <button class="btn" id="ask-yes" value="yes">I agree, choose a clip</button>
+    <button class="btn line" value="no">Not now</button>
+  </form>
+</dialog>
 
 {# Covers the page while the analysis runs. #}
 <dialog class="wait" id="wait" aria-labelledby="stage">

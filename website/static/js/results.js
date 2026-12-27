@@ -27,16 +27,19 @@ async function open(lane) {
   if (!still) ScrollTrigger.refresh();
   if (!place || lane in players) return;
   players[lane] = null; // on its way
+  const message = place.querySelector(".message");
   try {
     const [video, data] = await Promise.all([
-      askFile(`/results/${lane}/video`),
+      askFile(`/results/${lane}/video`, null, (share) => {
+        message.textContent = `Loading the video: ${Math.floor(share * 10) * 10}%`;
+      }),
       ask("GET", `/results/${lane}/player`),
     ]);
     // Kept in the page's memory, so every jump is instant.
     players[lane] = createPlayer(place, URL.createObjectURL(video), data);
   } catch (problem) {
     delete players[lane];
-    place.querySelector(".message").textContent = "We could not load the video.";
+    message.textContent = "We could not load the video.";
     if (problem.status === undefined) throw problem;
   }
 }

@@ -101,7 +101,14 @@ function fail(problem) {
 
 // ---- Agreeing ----
 
-agreed.addEventListener("change", async () => {
+// One change at a time: a new visit must not start while the last one ends.
+let changes = Promise.resolve();
+const agreementChanged = () => (changes = changes.then(followBox));
+
+agreed.addEventListener("change", agreementChanged);
+
+async function followBox() {
+  if (agreed.checked === hasVisit()) return;
   agreeProblem.textContent = "";
   agreed.disabled = true;
   try {
@@ -119,18 +126,33 @@ agreed.addEventListener("change", async () => {
     agreed.disabled = false;
   }
   show();
-});
-
-function askToAgree() {
-  agreeProblem.textContent = "Tick this box first, then add your clip.";
-  agreed.focus();
 }
+
+// A clip was added before agreeing, so ask there and then. Agreeing ticks the
+// box and carries on: with the file that was dropped, or by choosing one.
+const question = document.getElementById("ask");
+const yes = document.getElementById("ask-yes");
+let agreedTo = () => {};
+
+function askToAgree(lane, file) {
+  yes.textContent = file ? "I agree, upload the clip" : "I agree, choose a clip";
+  agreedTo = () => (file ? addClip(lane, file) : lane.file.click());
+  question.showModal();
+}
+
+yes.addEventListener("click", () => {
+  agreed.checked = true;
+  agreementChanged();
+  agreedTo(); // within the click, or the browser refuses to open the file window
+});
 
 // ---- Adding and removing clips ----
 
 async function addClip(lane, file) {
   if (!file || lane.sending) return;
-  if (!agreed.checked) return askToAgree();
+  if (!agreed.checked) return askToAgree(lane, file);
+  await changes;
+  if (!hasVisit()) return agreeProblem.scrollIntoView({ block: "center" }); // says why
   lane.problem = "";
   if (file.size > MAX_BYTES) {
     lane.problem = "That clip is over 500 MB. Trim it to 5 seconds or less.";
@@ -160,7 +182,7 @@ for (const lane of lanes) {
     if (lane.clip) {
       await ask("DELETE", `/analyse/clips/${lane.key}`).then(accept).catch(fail);
     } else if (agreed.checked) lane.file.click();
-    else askToAgree();
+    else askToAgree(lane);
   });
   lane.file.addEventListener("change", () => {
     addClip(lane, lane.file.files[0]);

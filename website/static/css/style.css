@@ -919,6 +919,23 @@ summary {
 details .fields {
   padding-top: 12px;
 }
+.ask {
+  width: min(560px, calc(100% - 32px));
+  padding: clamp(24px, 4vw, 40px);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.ask::backdrop {
+  background: rgb(11 20 35 / 0.6);
+}
+.ask h2 {
+  font-size: 32px;
+}
+.ask p {
+  margin: 16px 0 24px;
+}
 .wait {
   width: 100%;
   max-width: none;
