@@ -21,6 +21,8 @@ MENU = (
     Link("about", "About"),
 )
 
-REPO_URL = "https://github.com/Matteofanfoni/strideo"
+AUTHOR = "Matteo Fanfoni"
+AUTHOR_URL = "https://github.com/Matteofanfoni"
+REPO_URL = f"{AUTHOR_URL}/strideo"
 PAPER_URL = f"{REPO_URL}/blob/main/docs/research/strideo_methodology_paper.md"
 CONTACT_EMAIL = "contact@strideo.org"

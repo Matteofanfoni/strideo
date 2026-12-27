@@ -437,6 +437,11 @@ footer a:hover {
 footer .logo {
   color: #fff;
 }
+footer .author a {
+  display: inline-flex;
+  color: #fff;
+  text-decoration: underline;
+}
 
 footer button {
   min-height: 40px;

@@ -2,13 +2,13 @@
 {% import "parts.html" as parts with context %}
 {% set script = "about.js" %}
 {% block title %}About Strideo{% endblock %}
-{% block description %}Strideo is made by Matteo, an IB student and 800 m and 1500 m runner. Why it exists, and how to get in touch.{% endblock %}
+{% block description %}Strideo is made by {{ site.AUTHOR }}, an IB student and 800 m and 1500 m runner. Why it exists, and how to get in touch.{% endblock %}
 
 {% block content %}
 <div class="wrap two mid about">
   <div class="stack">
     <h1>Made by a runner with a phone</h1>
-    <p class="lead">I'm Matteo, an IB student and a competitive 800 m and 1500 m runner. I've spent years feeling the small details that separate a clean race from a sloppy one.</p>
+    <p class="lead">I'm {{ site.AUTHOR }}, an IB student and a competitive 800 m and 1500 m runner. I've spent years feeling the small details that separate a clean race from a sloppy one.</p>
     <a class="btn" href="{{ url_for('pages.analyse') }}">Try it on your run</a>
   </div>
   {{ parts.runner_photo() }}
