@@ -8,7 +8,7 @@
   <h1>How far off is it?</h1>
   <div class="stack">
     <p class="lead">We timed ground contact by hand in {{ figures.CLIPS }} clips, frame by frame, then compared. Here is every result, including the one that did not work.</p>
-    <a class="btn" href="{{ site.PAPER_URL }}" target="_blank" rel="noopener">Read the paper</a>
+    <a class="btn" href="{{ url_for('pages.paper') }}" target="_blank" rel="noopener">Read the paper</a>
   </div>
 </div>
 
@@ -61,7 +61,7 @@
     <div class="stack">
       <p class="lead">The code is open and the method is written up. The paper is a preprint, so it has not been peer-reviewed.</p>
       <div class="row">
-        <a class="btn" href="{{ site.PAPER_URL }}" target="_blank" rel="noopener">Read the paper</a>
+        <a class="btn" href="{{ url_for('pages.paper') }}" target="_blank" rel="noopener">Read the paper</a>
         <a class="txt" href="{{ site.REPO_URL }}" target="_blank" rel="noopener">See the code</a>
       </div>
     </div>

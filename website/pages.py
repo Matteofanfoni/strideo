@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, redirect, render_template, url_for
+from pathlib import Path
+
+from flask import Blueprint, redirect, render_template, send_file, url_for
 from werkzeug.wrappers import Response
 
 from website import clips, contact, legal, runner_form
 
 pages = Blueprint("pages", __name__)
+
+# Built by scripts/build_paper_pdf.py. Served from here, so there is no copy.
+_PAPER = (
+    Path(__file__)
+    .resolve()
+    .parents[1]
+    .joinpath("docs", "research", "strideo_methodology_paper.pdf")
+)
 
 
 @pages.get("/")
@@ -43,6 +53,12 @@ def analyse() -> str:
 @pages.get("/results")
 def results() -> str:
     return render_template("results.html")
+
+
+# strideo.org's loading page links here too (web/index.html).
+@pages.get("/paper.pdf")
+def paper() -> Response:
+    return send_file(_PAPER, download_name="strideo-research-paper.pdf")
 
 
 # The legal pages keep the live site's addresses: the documents link to each

@@ -127,9 +127,10 @@ body-segment pixel lengths, because a deployed system has no surveyed pole line.
 **StrideoNet**, the neural network, takes the same video's landmarks and
 predicts cadence, ground contact time and vertical oscillation directly; its
 stride length follows from its cadence and the measured speed. Its input is a
-reduced set of 17 sagittal landmarks with visibility, hip-centred and scaled by
-median torso length, which produces a digital-treadmill effect in which the
-runner stays centred regardless of position in frame. The trunk is four
+reduced set of 17 sagittal landmarks with visibility, centred on the mean hip
+position over the clip and scaled by median torso length. This removes where the
+runner is in the picture, but a runner who crosses the frame still moves across
+the network's input. The trunk is four
 FiLM-conditioned convolutional blocks (3 to 32 to 64 to 128 to 128 channels), a
 global average pool, and a shared 64-dimensional feature vector from which a
 biomechanics head predicts the metrics and a confidence head is retained purely

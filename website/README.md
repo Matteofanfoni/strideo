@@ -6,7 +6,8 @@ page after each change. There is nothing to build.
 | To change | Edit |
 |---|---|
 | The words on a page | its file in `templates/`: `home.html`, `film.html`, `test.html`, `about.html`, `analyse.html`, `results.html` (before a clip is analysed), `results_content.html` (after) |
-| The menu, the contact email, the links to the paper and the code | `content.py` |
+| The menu, the contact email, the link to the code | `content.py` |
+| The research paper | `docs/research/strideo_methodology_paper.md`, then run `scripts/build_paper_pdf.py`; the site shows the PDF it makes |
 | A number (accuracy, or the example run) | `figures.py`. An accuracy figure changes in our table of measured results first |
 | The colours, the fonts, the spacing | the list at the top of `static/css/style.css` |
 | The top bar or the footer | `templates/layout.html` |
